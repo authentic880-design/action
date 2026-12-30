@@ -1,0 +1,2687 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>What do you do in your free time? (Gemini+宜蓉老師編輯)</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 html2canvas 用於將完成的海報匯出為圖片與動態底圖 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- 引入 Google Fonts (圓潤清晰的英文字體與繁體中文字體) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', '"Noto Sans TC"', 'sans-serif'],
+                    },
+                    colors: {
+                        posterCream: '#FDFBF7',
+                        posterNavy: '#113264',
+                        posterBlue: '#164C96',
+                        posterCardFooter: '#2B538F',
+                        posterOrange: '#E68A2E',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 卡片拖曳時的發光提示 */
+        .drag-over-active {
+            outline: 4px dashed #FBBF24 !important;
+            outline-offset: -4px;
+            transform: scale(1.02);
+        }
+
+        /* 單字高亮動畫 */
+        @keyframes pulseHighlight {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.7); }
+            50% { box-shadow: 0 0 0 8px rgba(251, 191, 36, 0); }
+        }
+        .card-highlight {
+            animation: pulseHighlight 1s ease-in-out 2;
+            outline: 3px solid #FBBF24;
+        }
+
+        /* 可拖曳英文片語樣式（支援觸控與滑鼠拖拉） */
+        .vocab-draggable {
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 卡片底部標籤置放區在拖曳經過時的高亮樣式 */
+        .label-drop-active {
+            background-color: #1D4ED8 !important;
+            outline: 3px dashed #FBBF24 !important;
+            outline-offset: -3px;
+            transform: scale(1.03);
+        }
+
+        /* 拖曳時的浮動跟隨標籤 */
+        .drag-ghost {
+            position: fixed;
+            z-index: 9999;
+            pointer-events: none;
+            transform: translate(-50%, -50%) scale(1.06);
+            box-shadow: 0 12px 28px rgba(17, 50, 100, 0.35);
+        }
+
+        /* 左側單字庫細緻捲軸樣式 */
+        .vocab-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .vocab-scroll::-webkit-scrollbar-track {
+            background: rgba(22, 76, 150, 0.06);
+            border-radius: 9999px;
+        }
+        .vocab-scroll::-webkit-scrollbar-thumb {
+            background: rgba(22, 76, 150, 0.25);
+            border-radius: 9999px;
+        }
+        .vocab-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(22, 76, 150, 0.45);
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen font-sans text-slate-800 flex flex-col">
+
+    <!-- 頂部互動工具列（匯出海報時不會包含此區塊） -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- 網站標題與進度 -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-posterBlue text-white flex items-center justify-center shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-bold text-slate-800 text-base sm:text-lg leading-tight">
+                        What do you do in your free time?
+                        <span class="text-xs sm:text-sm font-semibold text-slate-500 ml-1">(Gemini+宜蓉老師編輯)</span>
+                    </h1>
+                    <div class="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+                        <span id="progress-badge" class="inline-flex items-center px-2 py-0.5 rounded-full font-semibold bg-blue-50 text-posterBlue">
+                            影片 0/8 · 標籤 0/8
+                        </span>
+                        <span class="hidden sm:inline">支援電腦、平板、手機直接錄影或選檔上傳，並拖曳英文片語至藍框</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 學生姓名輸入與功能按鈕 -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end">
+                <div class="relative flex-1 sm:flex-initial">
+                    <input 
+                        type="text" 
+                        id="student-name-input" 
+                        placeholder="輸入班級 / 姓名 (選填)" 
+                        maxlength="24"
+                        class="w-full sm:w-48 pl-3 pr-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-posterBlue focus:bg-white transition"
+                    >
+                </div>
+
+                <button 
+                    id="btn-reset-all" 
+                    type="button"
+                    class="px-3.5 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-red-50 hover:text-red-600 rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+                    title="清除所有已上傳的影片與標籤"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    <span>全部重設</span>
+                </button>
+
+                <button 
+                    id="btn-download-poster" 
+                    type="button"
+                    class="px-3.5 py-2 text-sm font-bold text-white bg-posterBlue hover:bg-posterNavy rounded-xl shadow-md hover:shadow-lg transition flex items-center gap-1.5 cursor-pointer"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span id="download-btn-text">下載圖片</span>
+                </button>
+
+                <button 
+                    id="btn-download-video" 
+                    type="button"
+                    class="px-4 py-2 text-sm font-bold text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 rounded-xl shadow-md hover:shadow-lg transition flex items-center gap-1.5 cursor-pointer"
+                    title="匯出每格獨立播放的互動式海報，或合成單一動態影片"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                    <span id="download-video-btn-text">下載互動 / 動態海報</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要海報展示與互動區 -->
+    <main class="flex-1 w-full max-w-7xl mx-auto p-3 sm:p-6 flex items-center justify-center">
+        
+        <!-- 海報本體：左右筆直切半設計（左側米白、右側深藍） -->
+        <div id="poster-canvas" class="w-full bg-posterBlue rounded-3xl shadow-2xl overflow-hidden flex flex-col lg:flex-row border border-slate-200/80 relative">
+            
+            <!-- 左側：標題與單字對照表（純米白底色，右側垂直切齊） -->
+            <section class="w-full lg:w-[38%] bg-posterCream p-6 sm:p-8 lg:p-10 flex flex-col justify-between relative z-10 border-b lg:border-b-0 lg:border-r border-slate-200/70">
+                <div>
+                    <!-- 學習單主題標題與編輯標註（會一併顯示於匯出的海報中） -->
+                    <div class="mb-4 pb-3 border-b border-slate-200/80">
+                        <p class="text-xl sm:text-2xl font-extrabold text-posterBlue leading-snug tracking-tight">
+                            What do you do in your free time?
+                        </p>
+                        <p class="text-xs sm:text-sm font-bold text-slate-500 mt-1">
+                            (Gemini+宜蓉老師編輯)
+                        </p>
+                    </div>
+
+                    <!-- 主標題（會隨選擇的主題分類自動切換） -->
+                    <h2 id="poster-main-title" class="text-4xl sm:text-5xl xl:text-[50px] font-extrabold text-posterNavy leading-[1.08] tracking-tight">
+                        Action<br>Phrases
+                    </h2>
+                    
+                    <!-- 副標題與底線 -->
+                    <p id="poster-subtitle" class="mt-3 text-slate-600 font-bold text-base sm:text-lg">
+                        Let’s learn these action phrases!
+                    </p>
+                    <div class="w-48 sm:w-56 h-1.5 bg-posterBlue rounded-full mt-2 mb-4"></div>
+
+                    <!-- 單字分類篩選按鈕（匯出海報時自動隱藏） -->
+                    <div id="category-tabs" data-html2canvas-ignore="true" class="flex flex-wrap gap-1.5 mb-3">
+                        <!-- 由 JavaScript 動態渲染 5 個篩選按鈕（全部 + 4 大分類） -->
+                    </div>
+
+                    <!-- 中英單字互動列表（可捲動瀏覽、拖曳配對與點擊發音） -->
+                    <ul id="vocab-list" class="vocab-scroll max-h-[340px] lg:max-h-[410px] overflow-y-auto pr-2 space-y-2">
+                        <!-- 由 JavaScript 動態渲染 25 個動作片語 -->
+                    </ul>
+                </div>
+
+                <!-- 學生姓名簽名區（有輸入姓名時顯示於左下角） -->
+                <div id="poster-student-badge" class="hidden mt-6 pt-4 border-t border-slate-200/80 flex items-center justify-between text-sm">
+                    <span class="text-slate-500 font-semibold">Student / 學生：</span>
+                    <span id="poster-student-name" class="font-bold text-posterNavy text-base"></span>
+                </div>
+            </section>
+
+            <!-- 右側：8 個互動影片上傳格（皆支援直接錄影或選檔上傳） -->
+            <section class="w-full lg:w-[62%] bg-posterBlue p-5 sm:p-6 lg:py-8 lg:px-7 flex items-center">
+                <div id="photo-grid" class="w-full grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4">
+                    <!-- 由 JavaScript 動態渲染 8 張互動影片卡片 -->
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- 頁尾操作提示 -->
+    <footer class="text-center py-4 px-4 text-xs sm:text-sm text-slate-500">
+        小提示：8 個框格皆可直接錄影或上傳影片（支援電腦、平板、手機）；按住左側馬卡龍色英文片語即可拖曳到藍色框框配對。完成後可點擊「下載互動 / 動態海報」匯出每格獨立播放的網頁海報，或合成動態影片上傳至 Padlet！所有檔案僅在瀏覽器中處理，不會上傳至伺服器。
+    </footer>
+
+    <!-- 隱藏的共用影片檔案選擇器 -->
+    <input type="file" id="hidden-file-input" accept="video/*" class="hidden">
+    <!-- 行動裝置原生相機錄影備援選擇器 -->
+    <input type="file" id="hidden-capture-input" accept="video/*" capture="environment" class="hidden">
+
+    <!-- 跨裝置相機錄影視窗 Modal（支援電腦視訊鏡頭、平板與手機前後鏡頭） -->
+    <div id="camera-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col">
+            <!-- 視窗標題列 -->
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span id="camera-modal-icon" class="text-xl">🎥</span>
+                    <h3 class="font-bold text-base sm:text-lg text-posterNavy" id="camera-modal-title">直接錄影上傳</h3>
+                </div>
+                <button type="button" id="close-camera-modal" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 cursor-pointer" title="關閉相機">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- 即時鏡頭畫面預覽區 -->
+            <div class="relative bg-slate-950 aspect-[3/4] max-h-[60vh] w-full flex items-center justify-center overflow-hidden">
+                <video id="camera-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+
+                <!-- 錄影中計時紅點 -->
+                <div id="camera-rec-badge" class="hidden absolute top-3 left-3 bg-red-600/90 text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1.5 shadow">
+                    <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                    <span id="camera-rec-timer">REC 00:00</span>
+                </div>
+
+                <!-- 無法啟動鏡頭時的友善提示與備援按鈕 -->
+                <div id="camera-error-box" class="hidden absolute inset-0 bg-slate-900/95 p-6 flex flex-col items-center justify-center text-center text-white gap-3">
+                    <div class="text-4xl">🎥</div>
+                    <p id="camera-error-msg" class="text-sm font-medium text-slate-200 leading-relaxed">
+                        無法開啟即時鏡頭，請確認已允許相機權限，或改用下方裝置相機錄影。
+                    </p>
+                    <button type="button" id="btn-native-camera-fallback" class="px-4 py-2.5 rounded-xl bg-posterBlue hover:bg-blue-600 text-white text-sm font-bold shadow cursor-pointer transition">
+                        開啟裝置相機 / 選擇影片檔
+                    </button>
+                </div>
+            </div>
+
+            <!-- 底部快門與鏡頭切換控制列 -->
+            <div class="px-5 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3">
+                <button 
+                    type="button" 
+                    id="btn-switch-camera" 
+                    class="px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer transition"
+                    title="切換前鏡頭 / 後鏡頭"
+                >
+                    <span>🔄</span>
+                    <span>切換鏡頭</span>
+                </button>
+
+                <button 
+                    type="button" 
+                    id="btn-camera-action" 
+                    class="flex-1 py-2.5 px-5 text-sm sm:text-base font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-md flex items-center justify-center gap-2 cursor-pointer transition"
+                >
+                    <span id="camera-action-icon">⏺️</span>
+                    <span id="camera-action-text">開始錄影</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自訂確認視窗 Modal（取代 confirm()） -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center">
+            <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+            </div>
+            <h3 class="text-lg font-bold text-slate-800 mb-2">確定要清除所有內容嗎？</h3>
+            <p class="text-sm text-slate-500 mb-6">清除後，目前已上傳的影片與拖曳配對的英文標籤都會被移除。</p>
+            <div class="flex gap-3 justify-center">
+                <button type="button" id="btn-cancel-reset" class="flex-1 py-2.5 px-4 rounded-xl font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+                    取消
+                </button>
+                <button type="button" id="btn-confirm-reset" class="flex-1 py-2.5 px-4 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 transition shadow cursor-pointer">
+                    確定清除
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 互動 / 動態海報匯出視窗 Modal -->
+    <div id="video-export-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">🎬</span>
+                    <h3 class="font-bold text-lg text-posterNavy">匯出互動 / 動態海報</h3>
+                </div>
+                <button type="button" id="close-video-export-modal" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- 模式選擇區（合成前顯示） -->
+            <div id="video-export-options" class="p-5 space-y-2.5">
+                <p class="text-sm text-slate-600 leading-relaxed">
+                    選擇匯出方式：若希望<strong>每格都有獨立的播放鍵、不會自己亂跳</strong>，請選擇第一個「互動式海報」模式。
+                </p>
+
+                <label class="flex items-start gap-3 p-3.5 rounded-xl border-2 border-indigo-500 bg-indigo-50/60 cursor-pointer transition hover:bg-indigo-50" id="opt-card-interactive">
+                    <input type="radio" name="video-export-mode" value="interactive" checked class="mt-1 accent-indigo-600 w-4 h-4 cursor-pointer">
+                    <div>
+                        <div class="font-bold text-sm text-posterNavy">互動式海報（每格獨立 ▶ 播放鍵）<span class="ml-1.5 text-[11px] px-2 py-0.5 rounded-full bg-indigo-600 text-white">推薦</span></div>
+                        <p class="text-xs text-slate-500 mt-0.5">下載單一獨立網頁檔（.html），每格皆有專屬播放鍵，點哪一格就播哪一格，完全不會自己亂跳，還能點單字聽發音！</p>
+                    </div>
+                </label>
+
+                <label class="flex items-start gap-3 p-3.5 rounded-xl border-2 border-slate-200 bg-white cursor-pointer transition hover:bg-slate-50" id="opt-card-sequential">
+                    <input type="radio" name="video-export-mode" value="sequential" class="mt-1 accent-indigo-600 w-4 h-4 cursor-pointer">
+                    <div>
+                        <div class="font-bold text-sm text-posterNavy">連續影片：依序輪播（Padlet 直接播放用）</div>
+                        <p class="text-xs text-slate-500 mt-0.5">匯出成單一影片檔（.mp4/.webm），會自動從第 1 格依序播放至最後一格並保留原音。</p>
+                    </div>
+                </label>
+
+                <label class="flex items-start gap-3 p-3.5 rounded-xl border-2 border-slate-200 bg-white cursor-pointer transition hover:bg-slate-50" id="opt-card-simultaneous">
+                    <input type="radio" name="video-export-mode" value="simultaneous" class="mt-1 accent-indigo-600 w-4 h-4 cursor-pointer">
+                    <div>
+                        <div class="font-bold text-sm text-posterNavy">連續影片：多格同時動起來（靜音）</div>
+                        <p class="text-xs text-slate-500 mt-0.5">匯出成單一影片檔，所有已上傳的影片同時靜音循環播放（最長 10 秒）。</p>
+                    </div>
+                </label>
+            </div>
+
+            <!-- 合成進度區（合成中顯示） -->
+            <div id="video-export-progress-box" class="hidden p-6 text-center space-y-4">
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-3xl animate-pulse">
+                    🎞️
+                </div>
+                <div>
+                    <h4 id="video-export-status-title" class="font-bold text-base text-posterNavy">正在合成動態海報...</h4>
+                    <p id="video-export-status-desc" class="text-xs text-slate-500 mt-1">請保持此視窗開啟，完成後將自動下載檔案</p>
+                </div>
+                <div class="w-full bg-slate-200 rounded-full h-3 overflow-hidden">
+                    <div id="video-export-progress-bar" class="bg-gradient-to-r from-indigo-500 to-violet-600 h-full rounded-full transition-all duration-200" style="width: 5%"></div>
+                </div>
+                <div id="video-export-percent" class="text-xs font-bold text-indigo-600">準備中...</div>
+            </div>
+
+            <!-- 底部操作按鈕 -->
+            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button type="button" id="btn-cancel-video-export" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200 bg-slate-100 rounded-xl transition cursor-pointer">
+                    取消
+                </button>
+                <button type="button" id="btn-start-video-export" class="px-5 py-2 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow cursor-pointer transition flex items-center gap-1.5">
+                    <span>✨ 開始匯出並下載</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 輕量提示訊息容器 (Toast) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // 四大主題分類定義（含各分類專屬的淡淡馬卡龍色系設定）
+        const CATEGORIES = [
+            {
+                id: 'all',
+                en: 'Action Phrases',
+                titleHtml: 'Action<br>Phrases',
+                zh: '全部',
+                subtitle: 'Let’s learn these action phrases!',
+                tabActive: 'bg-posterBlue text-white border-posterBlue shadow-sm',
+                tabInactive: 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70'
+            },
+            {
+                id: 'sports',
+                en: 'Sports & Exercise',
+                titleHtml: 'Sports &amp;<br>Exercise',
+                zh: '運動與休閒運動',
+                subtitle: '運動與休閒運動 · Let’s move!',
+                tabActive: 'bg-sky-200 text-sky-950 border-sky-400 shadow-sm ring-1 ring-sky-300',
+                tabInactive: 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100',
+                chipClass: 'bg-sky-50 border-sky-200 hover:bg-sky-100/90 hover:border-sky-300',
+                headerClass: 'text-sky-700 border-sky-200/80',
+                dotClass: 'bg-sky-300'
+            },
+            {
+                id: 'fun',
+                en: 'Fun & Free Time',
+                titleHtml: 'Fun &amp;<br>Free Time',
+                zh: '興趣與休閒活動',
+                subtitle: '興趣與休閒活動 · Enjoy your time!',
+                tabActive: 'bg-rose-200 text-rose-950 border-rose-400 shadow-sm ring-1 ring-rose-300',
+                tabInactive: 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100',
+                chipClass: 'bg-rose-50 border-rose-200 hover:bg-rose-100/90 hover:border-rose-300',
+                headerClass: 'text-rose-700 border-rose-200/80',
+                dotClass: 'bg-rose-300'
+            },
+            {
+                id: 'daily',
+                en: 'Daily Routines',
+                titleHtml: 'Daily<br>Routines',
+                zh: '日常生活',
+                subtitle: '日常生活 · Every day habits!',
+                tabActive: 'bg-amber-200 text-amber-950 border-amber-400 shadow-sm ring-1 ring-amber-300',
+                tabInactive: 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100',
+                chipClass: 'bg-amber-50 border-amber-200 hover:bg-amber-100/90 hover:border-amber-300',
+                headerClass: 'text-amber-700 border-amber-200/80',
+                dotClass: 'bg-amber-300'
+            },
+            {
+                id: 'helping',
+                en: 'Helping at Home',
+                titleHtml: 'Helping<br>at Home',
+                zh: '家事與照顧寵物',
+                subtitle: '家事與照顧寵物 · Be a good helper!',
+                tabActive: 'bg-violet-200 text-violet-950 border-violet-400 shadow-sm ring-1 ring-violet-300',
+                tabInactive: 'bg-violet-50 text-violet-800 border-violet-200 hover:bg-violet-100',
+                chipClass: 'bg-violet-50 border-violet-200 hover:bg-violet-100/90 hover:border-violet-300',
+                headerClass: 'text-violet-700 border-violet-200/80',
+                dotClass: 'bg-violet-300'
+            }
+        ];
+
+        // 25 個動作片語資料定義（已依四大主題分類）
+        const SPORTS_DATA = [
+            // 1. Sports & Exercise — 運動與休閒運動 (8)
+            { id: 'baseball', en: 'play baseball', zh: '打棒球', emoji: '⚾', category: 'sports' },
+            { id: 'basketball', en: 'play basketball', zh: '打籃球', emoji: '🏀', category: 'sports' },
+            { id: 'football', en: 'play football', zh: '踢足球', emoji: '⚽', category: 'sports' },
+            { id: 'badminton', en: 'play badminton', zh: '打羽球', emoji: '🏸', category: 'sports' },
+            { id: 'tennis', en: 'play tennis', zh: '打網球', emoji: '🎾', category: 'sports' },
+            { id: 'jogging', en: 'go jogging', zh: '去慢跑', emoji: '🏃', category: 'sports' },
+            { id: 'bike', en: 'ride a bike', zh: '騎腳踏車', emoji: '🚴', category: 'sports' },
+            { id: 'jumprope', en: 'jump rope', zh: '跳繩', emoji: '🤸', category: 'sports' },
+
+            // 2. Fun & Free Time — 興趣與休閒活動 (5)
+            { id: 'music', en: 'listen to music', zh: '聽音樂', emoji: '🎧', category: 'fun' },
+            { id: 'internet', en: 'surf the Internet', zh: '上網', emoji: '💻', category: 'fun' },
+            { id: 'shopping', en: 'go shopping', zh: '逛街購物', emoji: '🛍️', category: 'fun' },
+            { id: 'tv', en: 'watch TV', zh: '看電視', emoji: '📺', category: 'fun' },
+            { id: 'piano', en: 'play the piano', zh: '彈鋼琴', emoji: '🎹', category: 'fun' },
+
+            // 3. Daily Routines — 日常生活 (8)
+            { id: 'school', en: 'go to school', zh: '上學', emoji: '🏫', category: 'daily' },
+            { id: 'home', en: 'go home', zh: '回家', emoji: '🏠', category: 'daily' },
+            { id: 'bed', en: 'go to bed', zh: '睡覺', emoji: '🛏️', category: 'daily' },
+            { id: 'lunch', en: 'have lunch', zh: '吃午餐', emoji: '🍱', category: 'daily' },
+            { id: 'schoolbag', en: 'pack school bag', zh: '整理書包', emoji: '🎒', category: 'daily' },
+            { id: 'homework', en: "does one's homework", zh: '做功課', emoji: '📝', category: 'daily' },
+            { id: 'bath', en: 'take a bath', zh: '泡澡', emoji: '🛁', category: 'daily' },
+            { id: 'shower', en: 'take a shower', zh: '淋浴', emoji: '🚿', category: 'daily' },
+
+            // 4. Helping at Home — 家事與照顧寵物 (4)
+            { id: 'garbage', en: 'take out the garbage', zh: '倒垃圾', emoji: '🗑️', category: 'helping' },
+            { id: 'dishes', en: 'do the dishes', zh: '洗碗盤', emoji: '🍽️', category: 'helping' },
+            { id: 'walkdog', en: 'walk the dog', zh: '溜狗', emoji: '🐕', category: 'helping' },
+            { id: 'feedpet', en: 'feed my pet', zh: '餵寵物', emoji: '🐾', category: 'helping' }
+        ];
+
+        // 儲存各框框的影片狀態：{ [slotId]: { type: 'video', objectUrl } }
+        const videoState = {};
+        // 儲存各框框的英文標籤配對：{ [slotId]: sportId }
+        const labelState = {};
+        // 右側海報 8 個固定影片卡片槽位
+        const TOTAL_SLOTS = 8;
+        const SLOT_IDS = Array.from({ length: TOTAL_SLOTS }, (_, idx) => `slot-${idx}`);
+
+        /**
+         * 取得該分類的馬卡龍主題樣式
+         */
+        function getCategoryTheme(categoryId) {
+            return CATEGORIES.find(c => c.id === categoryId) || CATEGORIES[1];
+        }
+
+        let currentUploadTargetId = null;
+        // 點選輔助模式：記住目前點選的片語 ID（方便小螢幕點擊放入）
+        let selectedSportId = null;
+        // 目前左側單字分類篩選狀態 ('all' | 'sports' | 'fun' | 'daily' | 'helping')
+        let currentCategory = 'all';
+
+        // 拖曳狀態管理（統一使用 Pointer Events 支援滑鼠與手機/平板觸控）
+        const dragState = {
+            active: false,
+            isDragging: false,
+            sportId: null,
+            sourceSlotId: null,
+            startX: 0,
+            startY: 0,
+            pointerX: 0,
+            pointerY: 0,
+            ghostEl: null,
+            hoveredSlotId: null,
+            autoScrollRaf: null
+        };
+
+        // DOM 元素參考
+        const posterMainTitleEl = document.getElementById('poster-main-title');
+        const posterSubtitleEl = document.getElementById('poster-subtitle');
+        const categoryTabsEl = document.getElementById('category-tabs');
+        const vocabListEl = document.getElementById('vocab-list');
+        const photoGridEl = document.getElementById('photo-grid');
+        const hiddenFileInput = document.getElementById('hidden-file-input');
+        const hiddenCaptureInput = document.getElementById('hidden-capture-input');
+        const progressBadgeEl = document.getElementById('progress-badge');
+        const studentNameInput = document.getElementById('student-name-input');
+        const posterStudentBadge = document.getElementById('poster-student-badge');
+        const posterStudentName = document.getElementById('poster-student-name');
+
+        // 相機錄影視窗 DOM 與狀態
+        const cameraModal = document.getElementById('camera-modal');
+        const cameraModalTitle = document.getElementById('camera-modal-title');
+        const cameraVideo = document.getElementById('camera-video');
+        const cameraRecBadge = document.getElementById('camera-rec-badge');
+        const cameraRecTimer = document.getElementById('camera-rec-timer');
+        const cameraErrorBox = document.getElementById('camera-error-box');
+        const cameraErrorMsg = document.getElementById('camera-error-msg');
+        const btnCameraAction = document.getElementById('btn-camera-action');
+        const cameraActionIcon = document.getElementById('camera-action-icon');
+        const cameraActionText = document.getElementById('camera-action-text');
+
+        const cameraState = {
+            targetSlotId: null,
+            stream: null,
+            facingMode: 'environment',
+            mediaRecorder: null,
+            recordedChunks: [],
+            isRecording: false,
+            timerInterval: null,
+            seconds: 0
+        };
+
+        // 確認清除視窗 DOM
+        const confirmModal = document.getElementById('confirm-modal');
+
+        // 動態影片海報匯出視窗 DOM 與控制狀態
+        const videoExportModal = document.getElementById('video-export-modal');
+        const videoExportOptionsEl = document.getElementById('video-export-options');
+        const videoExportProgressBox = document.getElementById('video-export-progress-box');
+        const videoExportProgressBar = document.getElementById('video-export-progress-bar');
+        const videoExportStatusTitle = document.getElementById('video-export-status-title');
+        const videoExportStatusDesc = document.getElementById('video-export-status-desc');
+        const videoExportPercent = document.getElementById('video-export-percent');
+        const btnStartVideoExport = document.getElementById('btn-start-video-export');
+        const videoExportState = {
+            isExporting: false,
+            cancelled: false,
+            recorder: null,
+            rafId: null,
+            audioCtx: null,
+            tempVideos: []
+        };
+
+        /**
+         * 初始化應用程式：渲染分類按鈕、左側單字庫、右側 8 個影片框、綁定事件並更新進度
+         */
+        function initApp() {
+            renderCategoryTabs();
+            updatePosterHeader();
+            renderVocabList();
+            renderVideoGrid();
+            bindEvents();
+            updateProgress();
+        }
+
+        /**
+         * 觸發隱藏的影片檔案選擇器
+         */
+        function triggerFileSelect(slotId) {
+            currentUploadTargetId = slotId;
+            hiddenFileInput.accept = 'video/*';
+            hiddenFileInput.click();
+        }
+
+        /**
+         * 依目前選擇的主題分類更新海報左側主標題與副標題
+         */
+        function updatePosterHeader() {
+            const activeCat = CATEGORIES.find(c => c.id === currentCategory) || CATEGORIES[0];
+            if (posterMainTitleEl) posterMainTitleEl.innerHTML = activeCat.titleHtml;
+            if (posterSubtitleEl) posterSubtitleEl.textContent = activeCat.subtitle;
+        }
+
+        /**
+         * 渲染分類篩選按鈕（全部 + 4 大馬卡龍色系主題分類）
+         */
+        function renderCategoryTabs() {
+            categoryTabsEl.innerHTML = '';
+            CATEGORIES.forEach(cat => {
+                const count = cat.id === 'all'
+                    ? SPORTS_DATA.length
+                    : SPORTS_DATA.filter(item => item.category === cat.id).length;
+
+                const isActive = currentCategory === cat.id;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.category = cat.id;
+                btn.className = `cat-tab px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                    isActive ? cat.tabActive : cat.tabInactive
+                }`;
+                btn.textContent = `${cat.zh} (${count})`;
+
+                btn.addEventListener('click', () => {
+                    currentCategory = cat.id;
+                    renderCategoryTabs();
+                    updatePosterHeader();
+                    renderVocabList();
+                });
+
+                categoryTabsEl.appendChild(btn);
+            });
+        }
+
+        /**
+         * 建立單一單字列表項目 (li)，並依所屬分類套用淡淡的馬卡龍色
+         */
+        function createVocabListItem(item, placedSportIds) {
+            const isPlaced = placedSportIds.has(item.id);
+            const isSelected = selectedSportId === item.id;
+            const catTheme = getCategoryTheme(item.category);
+
+            const li = document.createElement('li');
+            li.className = 'flex items-center justify-between gap-2 py-0.5 px-1 -mx-1 rounded-xl select-none';
+
+            li.innerHTML = `
+                <div 
+                    class="vocab-draggable group inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border transition cursor-grab active:cursor-grabbing shadow-sm ${
+                        catTheme.chipClass
+                    } ${
+                        isSelected ? 'ring-2 ring-posterBlue border-posterBlue scale-[1.02]' : ''
+                    }"
+                    data-sport-id="${item.id}"
+                    title="按住拖曳至影片下方的藍色框框，或點擊聆聽發音"
+                >
+                    <span class="text-slate-400 group-hover:text-posterBlue transition shrink-0" data-html2canvas-ignore="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                            <path d="M7 4a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm-1.5 7.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zm9-13.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm-1.5 7.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zm1.5 4.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z" />
+                        </svg>
+                    </span>
+                    <span class="text-posterNavy font-extrabold text-sm sm:text-base xl:text-[17px] tracking-tight leading-snug">
+                        ${item.en}
+                    </span>
+                    ${isPlaced ? `
+                        <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] font-bold ml-0.5 shrink-0" data-html2canvas-ignore="true" title="已放入框框">✓</span>
+                    ` : ''}
+                </div>
+                <span class="text-posterOrange font-bold text-sm sm:text-base xl:text-[17px] shrink-0">
+                    ${item.zh}
+                </span>
+            `;
+
+            const chip = li.querySelector('.vocab-draggable');
+            chip.addEventListener('pointerdown', (e) => startPhraseDrag(e, item.id, null));
+
+            return li;
+        }
+
+        /**
+         * 渲染左側中英單字列表（支援 4 大分類分組顯示、單一分類篩選與匯出模式）
+         */
+        function renderVocabList(customItems = null) {
+            vocabListEl.innerHTML = '';
+            const placedSportIds = new Set(Object.values(labelState));
+
+            if (customItems) {
+                customItems.forEach((item) => {
+                    vocabListEl.appendChild(createVocabListItem(item, placedSportIds));
+                });
+                return;
+            }
+
+            if (currentCategory === 'all') {
+                const subCategories = CATEGORIES.filter(c => c.id !== 'all');
+                subCategories.forEach((cat, idx) => {
+                    const groupItems = SPORTS_DATA.filter(item => item.category === cat.id);
+                    if (groupItems.length === 0) return;
+
+                    const headerLi = document.createElement('li');
+                    headerLi.className = `${idx > 0 ? 'pt-3' : 'pt-0.5'} pb-1 flex items-center justify-between border-b ${cat.headerClass}`;
+                    headerLi.innerHTML = `
+                        <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider">
+                            <span class="w-2.5 h-2.5 rounded-full ${cat.dotClass}"></span>
+                            ${cat.en}
+                        </span>
+                        <span class="text-[11px] font-bold opacity-80">${cat.zh}</span>
+                    `;
+                    vocabListEl.appendChild(headerLi);
+
+                    groupItems.forEach((item) => {
+                        vocabListEl.appendChild(createVocabListItem(item, placedSportIds));
+                    });
+                });
+                return;
+            }
+
+            const filteredItems = SPORTS_DATA.filter(item => item.category === currentCategory);
+            filteredItems.forEach((item) => {
+                vocabListEl.appendChild(createVocabListItem(item, placedSportIds));
+            });
+        }
+
+        /**
+         * 渲染右側 8 張互動影片卡片（全部支援直接錄影與上傳影片檔）
+         */
+        function renderVideoGrid() {
+            photoGridEl.innerHTML = '';
+            SLOT_IDS.forEach((slotId, index) => {
+                const displayIndex = index + 1;
+
+                const card = document.createElement('div');
+                card.id = `card-${slotId}`;
+                card.className = 'bg-white rounded-2xl overflow-hidden shadow-lg flex flex-col transition duration-200 relative group';
+
+                card.innerHTML = `
+                    <!-- 影片顯示與上傳區 -->
+                    <div 
+                        id="dropzone-${slotId}" 
+                        class="relative w-full aspect-[3/4] bg-indigo-50/40 flex flex-col items-center justify-center cursor-pointer overflow-hidden transition"
+                    >
+                        <!-- 尚未上傳時的提示畫面 -->
+                        <div id="placeholder-${slotId}" class="p-2.5 flex flex-col items-center justify-center text-center select-none w-full">
+                            <div id="placeholder-icon-${slotId}" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-indigo-50 border-indigo-100 text-2xl sm:text-3xl flex items-center justify-center mb-1.5 shadow-sm border">
+                                🎬
+                            </div>
+                            <span id="placeholder-hint-${slotId}" class="text-[11px] font-bold text-slate-500 mb-2">
+                                錄影框 ${displayIndex}
+                            </span>
+                            <!-- 直接錄影 與 選檔上傳 雙按鈕 -->
+                            <div class="flex flex-col sm:flex-row items-center justify-center gap-1.5 w-full px-1" data-html2canvas-ignore="true">
+                                <button 
+                                    type="button" 
+                                    data-action="camera" 
+                                    data-id="${slotId}"
+                                    class="w-full sm:w-auto flex-1 py-1.5 px-2 bg-posterBlue hover:bg-posterNavy text-white rounded-lg text-[11px] sm:text-xs font-bold shadow-sm transition cursor-pointer flex items-center justify-center gap-1"
+                                >
+                                    <span>🎥</span>
+                                    <span>錄影</span>
+                                </button>
+                                <button 
+                                    type="button" 
+                                    data-action="replace" 
+                                    data-id="${slotId}"
+                                    class="w-full sm:w-auto flex-1 py-1.5 px-2 bg-white hover:bg-slate-100 text-posterNavy border border-slate-200 rounded-lg text-[11px] sm:text-xs font-bold shadow-sm transition cursor-pointer flex items-center justify-center gap-1"
+                                >
+                                    <span>📁</span>
+                                    <span>上傳</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 已上傳的錄影檔播放器 -->
+                        <video 
+                            id="video-layer-${slotId}" 
+                            class="hidden absolute inset-0 w-full h-full object-cover bg-slate-900"
+                            controls
+                            playsinline
+                            preload="metadata"
+                        ></video>
+                        <!-- 匯出海報時用來暫時呈現影片截圖的圖層 -->
+                        <img 
+                            id="video-snap-${slotId}" 
+                            class="hidden absolute inset-0 w-full h-full object-cover pointer-events-none"
+                            alt=""
+                        >
+                        <!-- 錄影檔右上角操作小工具列（匯出海報時自動忽略） -->
+                        <div 
+                            id="controls-${slotId}" 
+                            data-html2canvas-ignore="true"
+                            class="hidden absolute top-2 right-2 z-10 flex items-center gap-1"
+                        >
+                            <button 
+                                type="button" 
+                                data-action="camera" 
+                                data-id="${slotId}"
+                                class="py-1 px-2 bg-posterBlue/85 hover:bg-posterNavy text-white rounded-lg text-[11px] font-bold shadow backdrop-blur-sm cursor-pointer transition"
+                            >
+                                重錄
+                            </button>
+                            <button 
+                                type="button" 
+                                data-action="replace" 
+                                data-id="${slotId}"
+                                class="py-1 px-2 bg-slate-900/75 hover:bg-posterBlue text-white rounded-lg text-[11px] font-bold shadow backdrop-blur-sm cursor-pointer transition"
+                            >
+                                更換
+                            </button>
+                            <button 
+                                type="button" 
+                                data-action="remove" 
+                                data-id="${slotId}"
+                                class="py-1 px-2 bg-red-600/85 hover:bg-red-700 text-white rounded-lg text-[11px] font-bold shadow backdrop-blur-sm cursor-pointer transition"
+                            >
+                                移除
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 卡片底部藍色片語拖曳置放區 -->
+                    <div 
+                        id="label-slot-${slotId}"
+                        data-slot-id="${slotId}"
+                        class="label-dropzone bg-posterCardFooter text-white text-center min-h-[42px] py-2 px-2 flex items-center justify-center relative transition select-none"
+                    >
+                        <!-- 內容由 renderCardLabel(slotId) 動態更新 -->
+                    </div>
+                `;
+
+                const dropzone = card.querySelector(`#dropzone-${slotId}`);
+                
+                dropzone.addEventListener('click', (e) => {
+                    const btn = e.target.closest('button[data-action]');
+                    if (btn) {
+                        e.stopPropagation();
+                        handleCardAction(btn.dataset.action, btn.dataset.id);
+                        return;
+                    }
+                    // 若已上傳影片，點擊交由原生播放器控制
+                    if (videoState[slotId]) {
+                        return;
+                    }
+                    triggerFileSelect(slotId);
+                });
+
+                // 拖曳上傳錄影檔支援 (Drag & Drop Files)
+                dropzone.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    card.classList.add('drag-over-active');
+                });
+
+                dropzone.addEventListener('dragleave', () => {
+                    card.classList.remove('drag-over-active');
+                });
+
+                dropzone.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    card.classList.remove('drag-over-active');
+                    const files = e.dataTransfer.files;
+                    if (files && files.length > 0) {
+                        processVideoFile(slotId, files[0]);
+                    }
+                });
+
+                // 點擊底部藍框（支援點擊已選取的片語快速放入）
+                const labelSlotEl = card.querySelector(`#label-slot-${slotId}`);
+                labelSlotEl.addEventListener('click', (e) => {
+                    if (e.target.closest('[data-remove-label]')) return;
+                    if (selectedSportId) {
+                        assignLabelToSlot(slotId, selectedSportId);
+                        selectedSportId = null;
+                        renderVocabList();
+                    } else if (!labelState[slotId]) {
+                        showToast('請將左側的英文片語拖曳到此藍框中！', 'info');
+                    }
+                });
+
+                photoGridEl.appendChild(card);
+                renderCardLabel(slotId);
+            });
+        }
+
+        /**
+         * 更新單一卡片的底部藍色標籤與未上傳影片時的提示文字
+         */
+        function renderCardLabel(slotId) {
+            const labelSlotEl = document.getElementById(`label-slot-${slotId}`);
+            const placeholderIcon = document.getElementById(`placeholder-icon-${slotId}`);
+            const placeholderHint = document.getElementById(`placeholder-hint-${slotId}`);
+            if (!labelSlotEl) return;
+
+            const sportId = labelState[slotId];
+            const displayIndex = SLOT_IDS.indexOf(slotId) + 1;
+
+            if (!sportId) {
+                labelSlotEl.innerHTML = `
+                    <span 
+                        class="w-full py-0.5 border border-dashed border-white/45 rounded-lg text-[11px] sm:text-xs text-blue-100/85 font-medium cursor-pointer"
+                        data-html2canvas-ignore="true"
+                    >
+                        拖曳英文片語至此
+                    </span>
+                `;
+                if (placeholderIcon) placeholderIcon.textContent = '🎬';
+                if (placeholderHint) placeholderHint.textContent = `錄影框 ${displayIndex}`;
+                return;
+            }
+
+            const sportItem = SPORTS_DATA.find(s => s.id === sportId);
+            if (!sportItem) return;
+
+            labelSlotEl.innerHTML = `
+                <div 
+                    class="vocab-draggable w-full flex items-center justify-center gap-1 font-bold text-xs sm:text-sm xl:text-[15px] tracking-wide cursor-grab active:cursor-grabbing pr-4"
+                    title="按住可拖曳至其他框框，點擊可聽發音"
+                >
+                    <span>${sportItem.en}</span>
+                </div>
+                <button
+                    type="button"
+                    data-remove-label="${slotId}"
+                    data-html2canvas-ignore="true"
+                    title="移除此標籤"
+                    class="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white/15 hover:bg-red-500 text-white text-xs flex items-center justify-center transition cursor-pointer"
+                >
+                    ×
+                </button>
+            `;
+
+            if (placeholderIcon) placeholderIcon.textContent = sportItem.emoji;
+            if (placeholderHint) placeholderHint.textContent = sportItem.zh;
+
+            const placedChip = labelSlotEl.querySelector('.vocab-draggable');
+            placedChip.addEventListener('pointerdown', (e) => startPhraseDrag(e, sportId, slotId));
+
+            const removeBtn = labelSlotEl.querySelector('[data-remove-label]');
+            removeBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                delete labelState[slotId];
+                renderCardLabel(slotId);
+                renderVocabList();
+                updateProgress();
+            });
+        }
+
+        /**
+         * 將英文片語指派到指定的卡片槽位（若該片語已在其他框框中則自動移動或交換）
+         */
+        function assignLabelToSlot(targetSlotId, sportId, sourceSlotId = null) {
+            const existingSlot = sourceSlotId || Object.keys(labelState).find(k => labelState[k] === sportId);
+            const previousTargetSport = labelState[targetSlotId];
+
+            if (existingSlot === targetSlotId) return;
+
+            if (existingSlot) {
+                if (previousTargetSport && sourceSlotId) {
+                    labelState[existingSlot] = previousTargetSport;
+                } else {
+                    delete labelState[existingSlot];
+                }
+                renderCardLabel(existingSlot);
+            }
+
+            labelState[targetSlotId] = sportId;
+            renderCardLabel(targetSlotId);
+            renderVocabList();
+            updateProgress();
+
+            const sportItem = SPORTS_DATA.find(s => s.id === sportId);
+            if (sportItem) {
+                speakPhrase(sportItem.en);
+            }
+        }
+
+        /**
+         * 開始拖曳英文片語（同時相容滑鼠與平板/手機觸控）
+         */
+        function startPhraseDrag(e, sportId, sourceSlotId) {
+            if (e.button !== undefined && e.button !== 0) return;
+
+            dragState.active = true;
+            dragState.isDragging = false;
+            dragState.sportId = sportId;
+            dragState.sourceSlotId = sourceSlotId;
+            dragState.startX = e.clientX;
+            dragState.startY = e.clientY;
+            dragState.pointerX = e.clientX;
+            dragState.pointerY = e.clientY;
+            dragState.hoveredSlotId = null;
+
+            window.addEventListener('pointermove', onPhrasePointerMove);
+            window.addEventListener('pointerup', onPhrasePointerUp);
+            window.addEventListener('pointercancel', onPhrasePointerUp);
+        }
+
+        /**
+         * 拖曳移動中：超過門檻即建立浮動標籤、偵測目標藍框並支援邊緣自動捲動
+         */
+        function onPhrasePointerMove(e) {
+            if (!dragState.active) return;
+
+            dragState.pointerX = e.clientX;
+            dragState.pointerY = e.clientY;
+
+            const dx = e.clientX - dragState.startX;
+            const dy = e.clientY - dragState.startY;
+
+            if (!dragState.isDragging && Math.hypot(dx, dy) > 6) {
+                dragState.isDragging = true;
+                selectedSportId = null;
+                createDragGhost(dragState.sportId, e.clientX, e.clientY);
+                startAutoScrollLoop();
+            }
+
+            if (dragState.isDragging && dragState.ghostEl) {
+                dragState.ghostEl.style.left = `${e.clientX}px`;
+                dragState.ghostEl.style.top = `${e.clientY}px`;
+                updateHoveredDropzone(e.clientX, e.clientY);
+            }
+        }
+
+        /**
+         * 結束拖曳：若放開於藍框內則完成置放；若僅為短點擊則朗讀發音並切換點選狀態
+         */
+        function onPhrasePointerUp() {
+            if (!dragState.active) return;
+
+            window.removeEventListener('pointermove', onPhrasePointerMove);
+            window.removeEventListener('pointerup', onPhrasePointerUp);
+            window.removeEventListener('pointercancel', onPhrasePointerUp);
+
+            stopAutoScrollLoop();
+
+            if (dragState.isDragging) {
+                if (dragState.hoveredSlotId) {
+                    assignLabelToSlot(dragState.hoveredSlotId, dragState.sportId, dragState.sourceSlotId);
+                } else if (dragState.sourceSlotId) {
+                    delete labelState[dragState.sourceSlotId];
+                    renderCardLabel(dragState.sourceSlotId);
+                    renderVocabList();
+                    updateProgress();
+                }
+                cleanupDragGhost();
+                clearHoveredDropzones();
+            } else {
+                const sportItem = SPORTS_DATA.find(s => s.id === dragState.sportId);
+                if (sportItem) speakPhrase(sportItem.en);
+
+                if (!dragState.sourceSlotId) {
+                    selectedSportId = (selectedSportId === dragState.sportId) ? null : dragState.sportId;
+                    renderVocabList();
+                    const placedSlot = Object.keys(labelState).find(k => labelState[k] === dragState.sportId);
+                    if (placedSlot) highlightCard(placedSlot);
+                }
+            }
+
+            dragState.active = false;
+            dragState.isDragging = false;
+            dragState.sportId = null;
+            dragState.sourceSlotId = null;
+            dragState.hoveredSlotId = null;
+        }
+
+        /**
+         * 建立跟隨游標/手指的浮動英文片語標籤
+         */
+        function createDragGhost(sportId, x, y) {
+            cleanupDragGhost();
+            const sportItem = SPORTS_DATA.find(s => s.id === sportId);
+            if (!sportItem) return;
+
+            const ghost = document.createElement('div');
+            ghost.className = 'drag-ghost bg-posterBlue text-white font-extrabold text-sm sm:text-base px-4 py-2 rounded-xl border-2 border-amber-300';
+            ghost.textContent = sportItem.en;
+            ghost.style.left = `${x}px`;
+            ghost.style.top = `${y}px`;
+            document.body.appendChild(ghost);
+            dragState.ghostEl = ghost;
+        }
+
+        function cleanupDragGhost() {
+            if (dragState.ghostEl) {
+                dragState.ghostEl.remove();
+                dragState.ghostEl = null;
+            }
+        }
+
+        /**
+         * 偵測目前游標/手指下方是否為任一卡片的藍色置放區（或整張卡片）
+         */
+        function updateHoveredDropzone(x, y) {
+            clearHoveredDropzones();
+            const elUnderPointer = document.elementFromPoint(x, y);
+            if (!elUnderPointer) {
+                dragState.hoveredSlotId = null;
+                return;
+            }
+
+            const dropzone = elUnderPointer.closest('.label-dropzone') ||
+                             elUnderPointer.closest('[id^="card-slot-"]')?.querySelector('.label-dropzone');
+
+            if (dropzone && dropzone.dataset.slotId) {
+                dropzone.classList.add('label-drop-active');
+                dragState.hoveredSlotId = dropzone.dataset.slotId;
+            } else {
+                dragState.hoveredSlotId = null;
+            }
+        }
+
+        function clearHoveredDropzones() {
+            document.querySelectorAll('.label-drop-active').forEach(el => {
+                el.classList.remove('label-drop-active');
+            });
+        }
+
+        /**
+         * 拖曳至視窗上下邊緣時自動平滑捲動頁面
+         */
+        function startAutoScrollLoop() {
+            const step = () => {
+                if (!dragState.isDragging) return;
+                const edgeThreshold = 85;
+                const maxSpeed = 14;
+
+                if (dragState.pointerY < edgeThreshold) {
+                    const ratio = (edgeThreshold - dragState.pointerY) / edgeThreshold;
+                    window.scrollBy(0, -Math.ceil(ratio * maxSpeed));
+                    updateHoveredDropzone(dragState.pointerX, dragState.pointerY);
+                } else if (dragState.pointerY > window.innerHeight - edgeThreshold) {
+                    const ratio = (dragState.pointerY - (window.innerHeight - edgeThreshold)) / edgeThreshold;
+                    window.scrollBy(0, Math.ceil(ratio * maxSpeed));
+                    updateHoveredDropzone(dragState.pointerX, dragState.pointerY);
+                }
+                dragState.autoScrollRaf = requestAnimationFrame(step);
+            };
+            dragState.autoScrollRaf = requestAnimationFrame(step);
+        }
+
+        function stopAutoScrollLoop() {
+            if (dragState.autoScrollRaf) {
+                cancelAnimationFrame(dragState.autoScrollRaf);
+                dragState.autoScrollRaf = null;
+            }
+        }
+
+        /**
+         * 綁定全域按鈕與輸入事件
+         */
+        function bindEvents() {
+            // 檔案選擇器變更事件
+            hiddenFileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file && currentUploadTargetId) {
+                    processVideoFile(currentUploadTargetId, file);
+                }
+                hiddenFileInput.value = '';
+            });
+
+            // 行動裝置原生相機錄影備援選擇器變更事件
+            hiddenCaptureInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file && currentUploadTargetId) {
+                    processVideoFile(currentUploadTargetId, file);
+                    closeCameraModal();
+                }
+                hiddenCaptureInput.value = '';
+            });
+
+            // 相機錄影視窗控制事件
+            document.getElementById('close-camera-modal').addEventListener('click', closeCameraModal);
+            document.getElementById('btn-switch-camera').addEventListener('click', switchCameraFacingMode);
+            btnCameraAction.addEventListener('click', toggleVideoRecording);
+            document.getElementById('btn-native-camera-fallback').addEventListener('click', () => {
+                if (!cameraState.targetSlotId) return;
+                currentUploadTargetId = cameraState.targetSlotId;
+                hiddenCaptureInput.accept = 'video/*';
+                hiddenCaptureInput.setAttribute('capture', 'environment');
+                hiddenCaptureInput.click();
+            });
+
+            // 學生姓名即時更新至海報
+            studentNameInput.addEventListener('input', (e) => {
+                const val = e.target.value.trim();
+                if (val) {
+                    posterStudentName.textContent = val;
+                    posterStudentBadge.classList.remove('hidden');
+                } else {
+                    posterStudentBadge.classList.add('hidden');
+                }
+            });
+
+            // 全部重設按鈕 -> 開啟自訂確認視窗
+            document.getElementById('btn-reset-all').addEventListener('click', () => {
+                if (Object.keys(videoState).length === 0 && Object.keys(labelState).length === 0) {
+                    showToast('目前還沒有上傳任何影片或放置標籤喔！', 'info');
+                    return;
+                }
+                confirmModal.classList.remove('hidden');
+                confirmModal.classList.add('flex');
+            });
+
+            // 確認視窗按鈕
+            document.getElementById('btn-cancel-reset').addEventListener('click', () => {
+                confirmModal.classList.add('hidden');
+                confirmModal.classList.remove('flex');
+            });
+
+            document.getElementById('btn-confirm-reset').addEventListener('click', () => {
+                SLOT_IDS.forEach(slotId => {
+                    removeVideo(slotId);
+                    delete labelState[slotId];
+                    renderCardLabel(slotId);
+                });
+                selectedSportId = null;
+                renderVocabList();
+                confirmModal.classList.add('hidden');
+                confirmModal.classList.remove('flex');
+                updateProgress();
+                showToast('已清除所有影片與標籤！', 'success');
+            });
+
+            // 下載靜態圖片海報按鈕
+            document.getElementById('btn-download-poster').addEventListener('click', downloadPosterImage);
+
+            // 下載互動 / 動態海報按鈕與視窗控制
+            document.getElementById('btn-download-video').addEventListener('click', openVideoExportModal);
+            document.getElementById('close-video-export-modal').addEventListener('click', cancelAndCloseVideoExport);
+            document.getElementById('btn-cancel-video-export').addEventListener('click', cancelAndCloseVideoExport);
+            btnStartVideoExport.addEventListener('click', startAnimatedPosterExport);
+
+            // 切換模式卡片外框高亮
+            document.querySelectorAll('input[name="video-export-mode"]').forEach(radio => {
+                radio.addEventListener('change', () => {
+                    const selectedVal = document.querySelector('input[name="video-export-mode"]:checked')?.value || 'interactive';
+                    ['interactive', 'sequential', 'simultaneous'].forEach(modeKey => {
+                        const card = document.getElementById(`opt-card-${modeKey}`);
+                        if (!card) return;
+                        const active = selectedVal === modeKey;
+                        card.className = `flex items-start gap-3 p-3.5 rounded-xl border-2 cursor-pointer transition ${
+                            active ? 'border-indigo-500 bg-indigo-50/60 hover:bg-indigo-50' : 'border-slate-200 bg-white hover:bg-slate-50'
+                        }`;
+                    });
+                });
+            });
+        }
+
+        /**
+         * 處理卡片上的操作按鈕（錄影、更換、移除）
+         */
+        function handleCardAction(action, id) {
+            if (action === 'camera') {
+                openCameraModal(id);
+            } else if (action === 'replace') {
+                triggerFileSelect(id);
+            } else if (action === 'remove') {
+                removeVideo(id);
+                updateProgress();
+                showToast('已移除影片', 'info');
+            }
+        }
+
+        /**
+         * 開啟跨裝置相機錄影視窗
+         */
+        async function openCameraModal(slotId) {
+            cameraState.targetSlotId = slotId;
+            cameraState.isRecording = false;
+            cameraState.recordedChunks = [];
+            cameraState.seconds = 0;
+
+            const placedSportId = labelState[slotId];
+            const sportItem = SPORTS_DATA.find(s => s.id === placedSportId);
+
+            cameraModalTitle.textContent = sportItem ? `直接錄影：${sportItem.zh}` : '直接錄影上傳';
+            cameraActionIcon.textContent = '⏺️';
+            cameraActionText.textContent = '開始錄影';
+            btnCameraAction.className = 'flex-1 py-2.5 px-5 text-sm sm:text-base font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-md flex items-center justify-center gap-2 cursor-pointer transition';
+
+            cameraRecBadge.classList.add('hidden');
+            cameraErrorBox.classList.add('hidden');
+            cameraModal.classList.remove('hidden');
+            cameraModal.classList.add('flex');
+
+            await startCameraStream();
+        }
+
+        /**
+         * 啟動攝影機串流（自動相容電腦視訊鏡頭與手機/平板前後鏡頭）
+         */
+        async function startCameraStream() {
+            stopCameraStream();
+            cameraErrorBox.classList.add('hidden');
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                cameraErrorMsg.textContent = '目前瀏覽器環境不支援網頁即時鏡頭，請點擊下方按鈕改用裝置內建相機錄影或選擇影片檔案。';
+                cameraErrorBox.classList.remove('hidden');
+                return;
+            }
+
+            try {
+                let stream;
+                const videoConstraint = { facingMode: { ideal: cameraState.facingMode } };
+
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: videoConstraint,
+                        audio: true
+                    });
+                } catch (firstErr) {
+                    // 若電腦無麥克風或鏡頭不支援 facingMode，自動降級重試純視訊鏡頭
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: true,
+                        audio: false
+                    });
+                }
+
+                cameraState.stream = stream;
+                cameraVideo.srcObject = stream;
+                await cameraVideo.play();
+            } catch (err) {
+                console.warn('Camera start error:', err);
+                cameraErrorMsg.textContent = '無法存取相機（可能未授權或裝置沒有鏡頭）。您可以允許權限後重試，或點擊下方按鈕開啟裝置相機／選擇檔案。';
+                cameraErrorBox.classList.remove('hidden');
+            }
+        }
+
+        /**
+         * 切換前鏡頭 / 後鏡頭
+         */
+        async function switchCameraFacingMode() {
+            if (cameraState.isRecording) {
+                showToast('錄影中無法切換鏡頭，請先停止錄影。', 'info');
+                return;
+            }
+            cameraState.facingMode = cameraState.facingMode === 'environment' ? 'user' : 'environment';
+            await startCameraStream();
+        }
+
+        /**
+         * 開始或停止錄影，停止後自動將影片上傳至對應錄影框
+         */
+        function toggleVideoRecording() {
+            if (!cameraState.stream) {
+                showToast('鏡頭尚未準備完成，請稍候再試。', 'error');
+                return;
+            }
+
+            if (cameraState.isRecording) {
+                if (cameraState.mediaRecorder && cameraState.mediaRecorder.state !== 'inactive') {
+                    cameraState.mediaRecorder.stop();
+                }
+                return;
+            }
+
+            if (typeof MediaRecorder === 'undefined') {
+                showToast('此瀏覽器不支援網頁直接錄影，請使用裝置相機錄影上傳。', 'error');
+                cameraErrorBox.classList.remove('hidden');
+                return;
+            }
+
+            try {
+                cameraState.recordedChunks = [];
+                const mimeCandidates = [
+                    'video/mp4',
+                    'video/webm;codecs=vp9,opus',
+                    'video/webm;codecs=vp8,opus',
+                    'video/webm'
+                ];
+                const supportedMime = mimeCandidates.find(type => MediaRecorder.isTypeSupported(type));
+                const options = supportedMime ? { mimeType: supportedMime } : {};
+
+                const recorder = new MediaRecorder(cameraState.stream, options);
+                cameraState.mediaRecorder = recorder;
+
+                recorder.ondataavailable = (e) => {
+                    if (e.data && e.data.size > 0) {
+                        cameraState.recordedChunks.push(e.data);
+                    }
+                };
+
+                recorder.onstop = () => {
+                    clearInterval(cameraState.timerInterval);
+                    cameraState.timerInterval = null;
+                    cameraState.isRecording = false;
+                    cameraRecBadge.classList.add('hidden');
+
+                    const slotId = cameraState.targetSlotId;
+                    if (!slotId || cameraState.recordedChunks.length === 0) return;
+
+                    const blob = new Blob(cameraState.recordedChunks, {
+                        type: recorder.mimeType || 'video/webm'
+                    });
+
+                    if (videoState[slotId] && videoState[slotId].objectUrl) {
+                        URL.revokeObjectURL(videoState[slotId].objectUrl);
+                    }
+
+                    const objectUrl = URL.createObjectURL(blob);
+                    videoState[slotId] = {
+                        type: 'video',
+                        objectUrl: objectUrl,
+                        blob: blob,
+                        mimeType: blob.type || 'video/webm'
+                    };
+
+                    renderVideoInCard(slotId);
+                    updateProgress();
+                    closeCameraModal();
+
+                    const placedSportId = labelState[slotId];
+                    const sportItem = SPORTS_DATA.find(s => s.id === placedSportId);
+                    showToast(sportItem ? `已錄影並上傳「${sportItem.zh}」！` : '錄影上傳成功！', 'success');
+                };
+
+                recorder.start();
+                cameraState.isRecording = true;
+                cameraState.seconds = 0;
+                cameraRecTimer.textContent = 'REC 00:00';
+                cameraRecBadge.classList.remove('hidden');
+                cameraActionIcon.textContent = '⏹️';
+                cameraActionText.textContent = '停止並上傳';
+
+                cameraState.timerInterval = setInterval(() => {
+                    cameraState.seconds += 1;
+                    const mm = String(Math.floor(cameraState.seconds / 60)).padStart(2, '0');
+                    const ss = String(cameraState.seconds % 60).padStart(2, '0');
+                    cameraRecTimer.textContent = `REC ${mm}:${ss}`;
+                }, 1000);
+            } catch (err) {
+                console.error('Recording error:', err);
+                showToast('無法啟動錄影，請改用裝置相機或選擇影片檔案上傳。', 'error');
+            }
+        }
+
+        /**
+         * 停止攝影機串流以釋放裝置鏡頭資源
+         */
+        function stopCameraStream() {
+            if (cameraState.stream) {
+                cameraState.stream.getTracks().forEach(track => track.stop());
+                cameraState.stream = null;
+            }
+            cameraVideo.srcObject = null;
+        }
+
+        /**
+         * 關閉相機視窗並安全停止所有串流與計時器
+         */
+        function closeCameraModal() {
+            if (cameraState.timerInterval) {
+                clearInterval(cameraState.timerInterval);
+                cameraState.timerInterval = null;
+            }
+            if (cameraState.mediaRecorder && cameraState.mediaRecorder.state !== 'inactive') {
+                cameraState.mediaRecorder.onstop = null;
+                cameraState.mediaRecorder.stop();
+            }
+            cameraState.isRecording = false;
+            cameraState.targetSlotId = null;
+            stopCameraStream();
+            cameraRecBadge.classList.add('hidden');
+            cameraModal.classList.add('hidden');
+            cameraModal.classList.remove('flex');
+        }
+
+        /**
+         * 讀取並驗證學生上傳的錄影檔
+         */
+        function processVideoFile(id, file) {
+            try {
+                if (!file.type.startsWith('video/')) {
+                    showToast('請上傳錄影檔（MP4、MOV、WebM 等影片格式）', 'error');
+                    return;
+                }
+
+                if (videoState[id] && videoState[id].objectUrl) {
+                    URL.revokeObjectURL(videoState[id].objectUrl);
+                }
+
+                const objectUrl = URL.createObjectURL(file);
+                videoState[id] = {
+                    type: 'video',
+                    objectUrl: objectUrl,
+                    blob: file,
+                    mimeType: file.type || 'video/mp4'
+                };
+
+                renderVideoInCard(id);
+                updateProgress();
+
+                const placedSportId = labelState[id];
+                const sportItem = SPORTS_DATA.find(s => s.id === placedSportId);
+                const videoNum = SLOT_IDS.indexOf(id) + 1;
+
+                showToast(
+                    sportItem ? `已成功上傳「${sportItem.zh}」錄影檔！` : `已成功上傳錄影檔至錄影框 ${videoNum}！`,
+                    'success'
+                );
+            } catch (err) {
+                console.error('Video processing error:', err);
+                showToast('無法處理此影片檔案，請確認格式後再試。', 'error');
+            }
+        }
+
+        /**
+         * 將錄影檔渲染至對應的卡片中
+         */
+        function renderVideoInCard(id) {
+            const state = videoState[id];
+            const placeholder = document.getElementById(`placeholder-${id}`);
+            const videoLayer = document.getElementById(`video-layer-${id}`);
+            const controls = document.getElementById(`controls-${id}`);
+
+            if (!state || !videoLayer) return;
+
+            placeholder.classList.add('hidden');
+            videoLayer.src = state.objectUrl;
+            videoLayer.classList.remove('hidden');
+            videoLayer.load();
+            if (controls) controls.classList.remove('hidden');
+        }
+
+        /**
+         * 移除單一框框的錄影檔
+         */
+        function removeVideo(id) {
+            if (videoState[id] && videoState[id].objectUrl) {
+                URL.revokeObjectURL(videoState[id].objectUrl);
+            }
+            delete videoState[id];
+
+            const placeholder = document.getElementById(`placeholder-${id}`);
+            const videoLayer = document.getElementById(`video-layer-${id}`);
+            const videoSnap = document.getElementById(`video-snap-${id}`);
+            const controls = document.getElementById(`controls-${id}`);
+
+            if (placeholder) placeholder.classList.remove('hidden');
+            if (videoLayer) {
+                videoLayer.pause();
+                videoLayer.removeAttribute('src');
+                videoLayer.load();
+                videoLayer.classList.add('hidden');
+            }
+            if (videoSnap) {
+                videoSnap.classList.add('hidden');
+                videoSnap.removeAttribute('src');
+            }
+            if (controls) {
+                controls.classList.add('hidden');
+            }
+        }
+
+        /**
+         * 更新完成進度標籤（追蹤全部 8 格影片與英文標籤配對數）
+         */
+        function updateProgress() {
+            let videoCount = 0;
+            SLOT_IDS.forEach(slotId => {
+                if (videoState[slotId]) videoCount++;
+            });
+
+            const labelCount = Object.keys(labelState).length;
+            const total = SLOT_IDS.length;
+
+            if (videoCount === total && labelCount === total) {
+                progressBadgeEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-700';
+                progressBadgeEl.textContent = `🎉 太棒了！已完成全部影片與標籤`;
+            } else {
+                progressBadgeEl.className = 'inline-flex items-center px-2 py-0.5 rounded-full font-semibold bg-blue-50 text-posterBlue';
+                progressBadgeEl.textContent = `影片 ${videoCount}/${total} · 標籤 ${labelCount}/${total}`;
+            }
+        }
+
+        /**
+         * 使用瀏覽器內建語音合成朗讀英文片語
+         */
+        function speakPhrase(text) {
+            try {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    utterance.lang = 'en-US';
+                    utterance.rate = 0.9;
+                    window.speechSynthesis.speak(utterance);
+                }
+            } catch (err) {
+                console.warn('Speech synthesis unavailable:', err);
+            }
+        }
+
+        /**
+         * 高亮提示對應的影片卡片
+         */
+        function highlightCard(id) {
+            const card = document.getElementById(`card-${id}`);
+            if (!card) return;
+            card.classList.remove('card-highlight');
+            void card.offsetWidth;
+            card.classList.add('card-highlight');
+            card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        /**
+         * 將整個海報區塊匯出並下載為高解析度 PNG 圖片（影片自動擷取目前畫面作為封面）
+         */
+        async function downloadPosterImage() {
+            const btnText = document.getElementById('download-btn-text');
+            const posterEl = document.getElementById('poster-canvas');
+            const originalText = btnText.textContent;
+            const originalVocabClass = vocabListEl.className;
+            const snappedVideoSlots = [];
+
+            try {
+                btnText.textContent = '圖片製作中...';
+                showToast('正在產生高解析度海報圖片，請稍候...', 'info');
+
+                SLOT_IDS.forEach(slotId => {
+                    if (videoState[slotId]) {
+                        const videoEl = document.getElementById(`video-layer-${slotId}`);
+                        const snapEl = document.getElementById(`video-snap-${slotId}`);
+                        if (videoEl && snapEl && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+                            const tempCanvas = document.createElement('canvas');
+                            tempCanvas.width = videoEl.videoWidth;
+                            tempCanvas.height = videoEl.videoHeight;
+                            const ctx = tempCanvas.getContext('2d');
+                            ctx.drawImage(videoEl, 0, 0, tempCanvas.width, tempCanvas.height);
+                            snapEl.src = tempCanvas.toDataURL('image/jpeg', 0.9);
+                            snapEl.classList.remove('hidden');
+                            videoEl.classList.add('hidden');
+                            snappedVideoSlots.push(slotId);
+                        }
+                    }
+                });
+
+                const placedItems = SLOT_IDS
+                    .map(slotId => SPORTS_DATA.find(s => s.id === labelState[slotId]))
+                    .filter(Boolean);
+
+                if (placedItems.length > 0) {
+                    vocabListEl.className = 'space-y-2.5';
+                    renderVocabList(placedItems);
+                }
+
+                const canvas = await html2canvas(posterEl, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#164C96',
+                    logging: false
+                });
+
+                const link = document.createElement('a');
+                const studentName = studentNameInput.value.trim();
+                const catObj = CATEGORIES.find(c => c.id === currentCategory) || CATEGORIES[0];
+                const themePrefix = catObj.en.replace(/[^a-zA-Z0-9]+/g, '_');
+                const fileName = studentName 
+                    ? `${themePrefix}_${studentName}.png` 
+                    : `${themePrefix}_MyPoster.png`;
+                
+                link.download = fileName;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+
+                showToast('海報圖片已下載成功！', 'success');
+            } catch (error) {
+                console.error('Export failed:', error);
+                showToast('匯出圖片時發生錯誤，請再試一次。', 'error');
+            } finally {
+                snappedVideoSlots.forEach(slotId => {
+                    const videoEl = document.getElementById(`video-layer-${slotId}`);
+                    const snapEl = document.getElementById(`video-snap-${slotId}`);
+                    if (videoEl) videoEl.classList.remove('hidden');
+                    if (snapEl) snapEl.classList.add('hidden');
+                });
+                vocabListEl.className = originalVocabClass;
+                renderVocabList();
+                btnText.textContent = originalText;
+            }
+        }
+
+        /**
+         * 開啟「下載互動 / 動態海報」設定視窗
+         */
+        function openVideoExportModal() {
+            const uploadedVideoSlots = SLOT_IDS.filter(id => videoState[id]);
+            if (uploadedVideoSlots.length === 0) {
+                showToast('還沒有上傳或錄製影片喔！請先加入至少 1 支影片，或改用「下載圖片」。', 'info');
+                return;
+            }
+
+            videoExportOptionsEl.classList.remove('hidden');
+            videoExportProgressBox.classList.add('hidden');
+            btnStartVideoExport.classList.remove('hidden');
+            videoExportProgressBar.style.width = '5%';
+            videoExportPercent.textContent = '準備中...';
+            videoExportModal.classList.remove('hidden');
+            videoExportModal.classList.add('flex');
+        }
+
+        /**
+         * 取消並關閉匯出視窗，安全釋放所有錄製資源
+         */
+        function cancelAndCloseVideoExport() {
+            videoExportState.cancelled = true;
+            cleanupVideoExportResources();
+            videoExportModal.classList.add('hidden');
+            videoExportModal.classList.remove('flex');
+        }
+
+        /**
+         * 清理動態影片匯出過程中的暫存資源（動畫幀、錄影器、音訊環境、離屏影片）
+         */
+        function cleanupVideoExportResources() {
+            if (videoExportState.rafId) {
+                cancelAnimationFrame(videoExportState.rafId);
+                videoExportState.rafId = null;
+            }
+            if (videoExportState.recorder && videoExportState.recorder.state !== 'inactive') {
+                try {
+                    videoExportState.recorder.onstop = null;
+                    videoExportState.recorder.stop();
+                } catch (e) {}
+            }
+            videoExportState.recorder = null;
+
+            if (videoExportState.audioCtx) {
+                try {
+                    videoExportState.audioCtx.close();
+                } catch (e) {}
+                videoExportState.audioCtx = null;
+            }
+
+            if (videoExportState.tempVideos && videoExportState.tempVideos.length > 0) {
+                videoExportState.tempVideos.forEach(vid => {
+                    try {
+                        vid.pause();
+                        vid.removeAttribute('src');
+                        vid.load();
+                    } catch (e) {}
+                });
+                videoExportState.tempVideos = [];
+            }
+
+            videoExportState.isExporting = false;
+        }
+
+        /**
+         * 載入離屏影片供 Canvas 合成使用
+         */
+        function loadOffscreenVideo(objectUrl, muted = false) {
+            return new Promise((resolve, reject) => {
+                const vid = document.createElement('video');
+                vid.src = objectUrl;
+                vid.muted = muted;
+                vid.playsInline = true;
+                vid.preload = 'auto';
+                vid.crossOrigin = 'anonymous';
+
+                let settled = false;
+                const done = () => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    resolve(vid);
+                };
+
+                const timer = setTimeout(done, 4000);
+                vid.addEventListener('loadeddata', done, { once: true });
+                vid.addEventListener('error', () => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    reject(new Error('無法載入影片進行合成'));
+                }, { once: true });
+
+                vid.load();
+            });
+        }
+
+        /**
+         * 以 object-fit: cover 比例將影片幀裁切繪製於指定矩形內
+         */
+        function drawVideoCover(ctx, video, x, y, w, h) {
+            const vw = video.videoWidth;
+            const vh = video.videoHeight;
+            if (!vw || !vh) return;
+
+            const scale = Math.max(w / vw, h / vh);
+            const drawW = vw * scale;
+            const drawH = vh * scale;
+            const offsetX = x + (w - drawW) / 2;
+            const offsetY = y + (h - drawH) / 2;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(x, y, w, h);
+            ctx.clip();
+            ctx.drawImage(video, offsetX, offsetY, drawW, drawH);
+            ctx.restore();
+        }
+
+        /**
+         * 將 Blob 轉換為 Base64 Data URL（供單一離線互動網頁海報內嵌影片使用）
+         */
+        function blobToDataURL(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result);
+                reader.onerror = () => reject(new Error('影片編碼失敗'));
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        /**
+         * 跳脫 HTML 特殊字元，避免姓名或文字破壞匯出網頁結構
+         */
+        function escapeHtmlText(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        /**
+         * 擷取影片目前畫面作為封面預覽圖（避免匯出後尚未播放前顯示黑畫面）
+         */
+        function captureVideoPoster(slotId) {
+            try {
+                const videoEl = document.getElementById(`video-layer-${slotId}`);
+                if (videoEl && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+                    const maxW = 480;
+                    const scale = videoEl.videoWidth > maxW ? (maxW / videoEl.videoWidth) : 1;
+                    const c = document.createElement('canvas');
+                    c.width = Math.round(videoEl.videoWidth * scale);
+                    c.height = Math.round(videoEl.videoHeight * scale);
+                    c.getContext('2d').drawImage(videoEl, 0, 0, c.width, c.height);
+                    return c.toDataURL('image/jpeg', 0.82);
+                }
+            } catch (e) {
+                console.warn('Poster capture skipped:', e);
+            }
+            return '';
+        }
+
+        /**
+         * 匯出「互動式單一網頁海報 (.html)」：每格皆有獨立可點擊的 ▶ 播放鍵，完全不會自動亂跳
+         */
+        async function exportInteractiveHtmlPoster() {
+            const uploadedVideoSlots = SLOT_IDS.filter(id => videoState[id]);
+            videoExportState.isExporting = true;
+            videoExportState.cancelled = false;
+
+            videoExportOptionsEl.classList.add('hidden');
+            btnStartVideoExport.classList.add('hidden');
+            videoExportProgressBox.classList.remove('hidden');
+            videoExportStatusTitle.textContent = '正在打包互動式海報...';
+            videoExportStatusDesc.textContent = '正在將各格影片與封面預覽圖封裝至單一網頁檔';
+            videoExportProgressBar.style.width = '10%';
+            videoExportPercent.textContent = '10%';
+
+            try {
+                // 1. 讀取所有已上傳影片，轉為純 Base64 + 乾淨的 MIME 類型（開啟後會轉成 Blob URL 播放，徹底解決黑畫面無法播放問題）
+                const embeddedVideos = {};
+                const videoPosters = {};
+                for (let i = 0; i < uploadedVideoSlots.length; i++) {
+                    if (videoExportState.cancelled) return;
+                    const slotId = uploadedVideoSlots[i];
+                    let blob = videoState[slotId].blob;
+                    if (!blob) {
+                        const res = await fetch(videoState[slotId].objectUrl);
+                        blob = await res.blob();
+                    }
+                    // 以純二進位包裝後再轉 Base64，避免 mimeType 內的 "codecs=vp9,opus" 含有逗號導致編碼被錯誤截斷
+                    const rawBlob = new Blob([blob], { type: 'application/octet-stream' });
+                    const dataUrl = await blobToDataURL(rawBlob);
+                    const b64Marker = ';base64,';
+                    const markerIdx = dataUrl.indexOf(b64Marker);
+                    const base64Data = markerIdx >= 0 ? dataUrl.slice(markerIdx + b64Marker.length) : '';
+                    const cleanMime = (blob.type || videoState[slotId].mimeType || 'video/webm').split(';')[0].trim() || 'video/webm';
+
+                    embeddedVideos[slotId] = {
+                        mime: cleanMime,
+                        b64: base64Data
+                    };
+                    videoPosters[slotId] = captureVideoPoster(slotId);
+
+                    const pct = Math.round(15 + ((i + 1) / uploadedVideoSlots.length) * 70);
+                    videoExportProgressBar.style.width = `${pct}%`;
+                    videoExportPercent.textContent = `${pct}% · 已打包 ${i + 1}/${uploadedVideoSlots.length} 支影片`;
+                }
+
+                if (videoExportState.cancelled) return;
+
+                // 2. 準備左側標題、學生姓名與單字列表
+                const activeCat = CATEGORIES.find(c => c.id === currentCategory) || CATEGORIES[0];
+                const studentName = studentNameInput.value.trim();
+
+                const placedItems = SLOT_IDS
+                    .map(slotId => SPORTS_DATA.find(s => s.id === labelState[slotId]))
+                    .filter(Boolean);
+                const vocabItemsToRender = placedItems.length > 0
+                    ? placedItems
+                    : (currentCategory === 'all' ? SPORTS_DATA : SPORTS_DATA.filter(s => s.category === currentCategory));
+
+                const vocabHtml = vocabItemsToRender.map(item => `
+                    <li class="vocab-row" data-word="${escapeHtmlText(item.en)}" onclick="speakWord(this.dataset.word)" title="點擊聆聽英文發音">
+                        <span class="vocab-en">🔊 ${escapeHtmlText(item.en)}</span>
+                        <span class="vocab-zh">${escapeHtmlText(item.zh)}</span>
+                    </li>
+                `).join('');
+
+                // 3. 產生右側 8 張卡片（有影片的格子內建封面圖與獨立 ▶ 播放／⏸ 暫停按鈕）
+                const cardsHtml = SLOT_IDS.map((slotId, index) => {
+                    const displayIndex = index + 1;
+                    const sportItem = SPORTS_DATA.find(s => s.id === labelState[slotId]);
+                    const hasVideo = Boolean(embeddedVideos[slotId]);
+                    const labelText = sportItem ? escapeHtmlText(sportItem.en) : `Video ${displayIndex}`;
+                    const zhHint = sportItem ? escapeHtmlText(sportItem.zh) : `錄影框 ${displayIndex}`;
+                    const emoji = sportItem ? sportItem.emoji : '🎬';
+                    const posterAttr = videoPosters[slotId] ? `poster="${videoPosters[slotId]}"` : '';
+
+                    const mediaHtml = hasVideo ? `
+                        <div class="video-wrap" id="wrap-${slotId}">
+                            <video id="vid-${slotId}" ${posterAttr} playsinline preload="auto" controls></video>
+                            <button
+                                type="button"
+                                class="big-play-btn"
+                                id="playbtn-${slotId}"
+                                onclick="toggleSlotVideo('${slotId}')"
+                                aria-label="播放第 ${displayIndex} 格影片"
+                            >
+                                <span class="play-circle">▶</span>
+                                <span class="play-label">點我播放</span>
+                            </button>
+                        </div>
+                    ` : `
+                        <div class="empty-box">
+                            <div class="empty-icon">${emoji}</div>
+                            <div class="empty-text">${zhHint}</div>
+                        </div>
+                    `;
+
+                    return `
+                        <div class="card" id="card-${slotId}">
+                            <div class="card-media">${mediaHtml}</div>
+                            <div class="card-footer" ${sportItem ? `data-word="${escapeHtmlText(sportItem.en)}" onclick="speakWord(this.dataset.word)" title="點擊聆聽發音"` : ''}>
+                                ${labelText}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                // 4. 組合完全獨立、可離線開啟的單一 HTML 檔案
+                const standaloneHtml = `<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>What do you do in your free time?${studentName ? ' - ' + escapeHtmlText(studentName) : ''}</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+        background: #EEF2F6;
+        color: #1E293B;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+    }
+    .poster {
+        width: 100%;
+        max-width: 1240px;
+        background: #164C96;
+        border-radius: 26px;
+        overflow: hidden;
+        box-shadow: 0 22px 50px rgba(17, 50, 100, 0.22);
+        display: flex;
+        flex-direction: row;
+    }
+    .left-panel {
+        width: 37%;
+        background: #FDFBF7;
+        padding: 34px 30px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        border-right: 1px solid rgba(148, 163, 184, 0.3);
+    }
+    .topic-header {
+        padding-bottom: 12px;
+        margin-bottom: 16px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    .topic-title { font-size: 22px; font-weight: 800; color: #164C96; line-height: 1.3; }
+    .topic-credit { font-size: 13px; font-weight: 700; color: #64748B; margin-top: 4px; }
+    .main-title { font-size: 46px; font-weight: 900; color: #113264; line-height: 1.08; letter-spacing: -0.02em; }
+    .subtitle { margin-top: 10px; font-size: 16px; font-weight: 700; color: #475569; }
+    .accent-bar { width: 190px; height: 6px; background: #164C96; border-radius: 999px; margin: 10px 0 18px; }
+    .vocab-list { list-style: none; display: flex; flex-direction: column; gap: 9px; max-height: 410px; overflow-y: auto; padding-right: 4px; }
+    .vocab-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 7px 12px;
+        background: #F0F7FF;
+        border: 1px solid #BFDBFE;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: transform 0.15s, background 0.15s;
+    }
+    .vocab-row:hover { background: #DBEAFE; transform: translateX(2px); }
+    .vocab-en { font-size: 16px; font-weight: 800; color: #113264; }
+    .vocab-zh { font-size: 15px; font-weight: 700; color: #E68A2E; flex-shrink: 0; }
+    .student-badge {
+        margin-top: 20px;
+        padding-top: 14px;
+        border-top: 1px solid rgba(148, 163, 184, 0.35);
+        display: flex;
+        justify-content: space-between;
+        font-size: 14px;
+        color: #64748B;
+        font-weight: 700;
+    }
+    .student-badge strong { color: #113264; font-size: 16px; }
+    .right-panel {
+        width: 63%;
+        padding: 28px 26px;
+        display: flex;
+        align-items: center;
+    }
+    .grid {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 16px;
+    }
+    .card {
+        background: #FFFFFF;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 10px 22px rgba(10, 30, 70, 0.25);
+        display: flex;
+        flex-direction: column;
+        transition: box-shadow 0.2s, transform 0.2s;
+    }
+    .card.is-playing {
+        box-shadow: 0 0 0 4px #FBBF24, 0 14px 28px rgba(10, 30, 70, 0.35);
+        transform: translateY(-2px);
+    }
+    .card-media {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 3 / 4;
+        background: #EEF2FF;
+        overflow: hidden;
+    }
+    .video-wrap { position: relative; width: 100%; height: 100%; background: #0F172A; }
+    .video-wrap video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+    .big-play-btn {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: none;
+        background: rgba(15, 23, 42, 0.24);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: background 0.2s, opacity 0.2s;
+        z-index: 5;
+    }
+    .big-play-btn:hover { background: rgba(15, 23, 42, 0.12); }
+    .big-play-btn.hidden { opacity: 0; pointer-events: none; }
+    .play-circle {
+        width: 58px;
+        height: 58px;
+        border-radius: 50%;
+        background: rgba(22, 76, 150, 0.92);
+        border: 3px solid #FFFFFF;
+        color: #FFFFFF;
+        font-size: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding-left: 4px;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+        transition: transform 0.18s;
+    }
+    .big-play-btn:hover .play-circle { transform: scale(1.1); background: #1D4ED8; }
+    .play-label {
+        background: rgba(15, 23, 42, 0.78);
+        color: #FFFFFF;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 999px;
+    }
+    .empty-box {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: #64748B;
+        gap: 8px;
+    }
+    .empty-icon { font-size: 32px; }
+    .empty-text { font-size: 13px; font-weight: 700; }
+    .card-footer {
+        background: #2B538F;
+        color: #FFFFFF;
+        text-align: center;
+        padding: 10px 8px;
+        font-size: 14px;
+        font-weight: 800;
+        min-height: 42px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+    .card-footer:hover { background: #1E40AF; }
+    .tip-bar { margin-top: 14px; font-size: 13px; color: #64748B; text-align: center; font-weight: 600; }
+    @media (max-width: 960px) {
+        .poster { flex-direction: column; }
+        .left-panel, .right-panel { width: 100%; border-right: none; }
+        .grid { grid-template-columns: repeat(2, 1fr); }
+    }
+</style>
+</head>
+<body>
+    <div class="poster">
+        <section class="left-panel">
+            <div>
+                <div class="topic-header">
+                    <div class="topic-title">What do you do in your free time?</div>
+                    <div class="topic-credit">(Gemini+宜蓉老師編輯)</div>
+                </div>
+                <h1 class="main-title">${activeCat.titleHtml}</h1>
+                <p class="subtitle">${escapeHtmlText(activeCat.subtitle)}</p>
+                <div class="accent-bar"></div>
+                <ul class="vocab-list">${vocabHtml}</ul>
+            </div>
+            ${studentName ? `<div class="student-badge"><span>Student / 學生：</span><strong>${escapeHtmlText(studentName)}</strong></div>` : ''}
+        </section>
+        <section class="right-panel">
+            <div class="grid">${cardsHtml}</div>
+        </section>
+    </div>
+    <p class="tip-bar">💡 點擊各格中央的「▶ 點我播放」按鈕即可單獨觀賞該格影片，不會自動跳格；點擊英文片語可聽發音。</p>
+
+    <script>
+        const EMBEDDED_VIDEOS = ${JSON.stringify(embeddedVideos)};
+
+        function base64ToBlobUrl(b64, mime) {
+            const binary = atob(b64);
+            const len = binary.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            const blob = new Blob([bytes], { type: mime || 'video/webm' });
+            return URL.createObjectURL(blob);
+        }
+
+        // 啟動時將內嵌影片還原為 Blob URL 載入，並加上錯誤隔離避免單一影片異常影響其他格位
+        Object.keys(EMBEDDED_VIDEOS).forEach(slotId => {
+            try {
+                const vid = document.getElementById('vid-' + slotId);
+                const item = EMBEDDED_VIDEOS[slotId];
+                if (vid && item && item.b64) {
+                    vid.src = base64ToBlobUrl(item.b64, item.mime);
+                    vid.load();
+                }
+            } catch (err) {
+                console.error('Video decode error for ' + slotId + ':', err);
+            }
+        });
+
+        function toggleSlotVideo(slotId) {
+            const targetVid = document.getElementById('vid-' + slotId);
+            if (!targetVid) return;
+
+            document.querySelectorAll('video').forEach(v => {
+                if (v !== targetVid && !v.paused) {
+                    v.pause();
+                }
+            });
+
+            if (targetVid.paused) {
+                if (targetVid.readyState === 0 && targetVid.src) {
+                    targetVid.load();
+                }
+                targetVid.play().catch(err => console.warn('Video play error:', err));
+            } else {
+                targetVid.pause();
+            }
+        }
+
+        document.querySelectorAll('video').forEach(vid => {
+            const slotId = vid.id.replace('vid-', '');
+            const btn = document.getElementById('playbtn-' + slotId);
+            const card = document.getElementById('card-' + slotId);
+
+            vid.addEventListener('play', () => {
+                document.querySelectorAll('video').forEach(other => {
+                    if (other !== vid && !other.paused) other.pause();
+                });
+                if (btn) btn.classList.add('hidden');
+                if (card) card.classList.add('is-playing');
+            });
+
+            vid.addEventListener('pause', () => {
+                if (btn) btn.classList.remove('hidden');
+                if (card) card.classList.remove('is-playing');
+            });
+
+            vid.addEventListener('ended', () => {
+                vid.currentTime = 0;
+                if (btn) btn.classList.remove('hidden');
+                if (card) card.classList.remove('is-playing');
+            });
+        });
+
+        function speakWord(text) {
+            try {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                    const u = new SpeechSynthesisUtterance(text);
+                    u.lang = 'en-US';
+                    u.rate = 0.9;
+                    window.speechSynthesis.speak(u);
+                }
+            } catch (e) {}
+        }
+    <\/script>
+</body>
+</html>`;
+
+                videoExportProgressBar.style.width = '95%';
+                videoExportPercent.textContent = '95% · 正在產生下載檔案...';
+
+                const htmlBlob = new Blob([standaloneHtml], { type: 'text/html;charset=utf-8' });
+                const downloadUrl = URL.createObjectURL(htmlBlob);
+                const themePrefix = activeCat.en.replace(/[^a-zA-Z0-9]+/g, '_');
+                const fileName = studentName
+                    ? `${themePrefix}_${studentName}_InteractivePoster.html`
+                    : `${themePrefix}_InteractivePoster.html`;
+
+                const a = document.createElement('a');
+                a.href = downloadUrl;
+                a.download = fileName;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(downloadUrl), 5000);
+
+                videoExportProgressBar.style.width = '100%';
+                videoExportPercent.textContent = '100% 完成！';
+                showToast('互動式海報 (.html) 已下載！點開即可各格獨立播放 🎉', 'success');
+
+                setTimeout(() => {
+                    videoExportModal.classList.add('hidden');
+                    videoExportModal.classList.remove('flex');
+                }, 700);
+            } catch (err) {
+                console.error('Interactive HTML export failed:', err);
+                showToast('打包互動式海報時發生錯誤，請再試一次。', 'error');
+                videoExportModal.classList.add('hidden');
+                videoExportModal.classList.remove('flex');
+            } finally {
+                videoExportState.isExporting = false;
+            }
+        }
+
+        /**
+         * 開始匯出：依選擇模式匯出「互動式網頁海報 (.html)」或「單一動態影片檔」
+         */
+        async function startAnimatedPosterExport() {
+            const uploadedVideoSlots = SLOT_IDS.filter(id => videoState[id]);
+            if (uploadedVideoSlots.length === 0) return;
+
+            const modeRadio = document.querySelector('input[name="video-export-mode"]:checked');
+            const mode = modeRadio ? modeRadio.value : 'interactive';
+
+            // 若選擇「互動式海報（每格獨立播放鍵）」，改由離線互動網頁封裝器處理
+            if (mode === 'interactive') {
+                await exportInteractiveHtmlPoster();
+                return;
+            }
+
+            if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) {
+                showToast('目前瀏覽器不支援合成連續影片，請改選「互動式海報 (.html)」。', 'error');
+                return;
+            }
+
+            const posterEl = document.getElementById('poster-canvas');
+            const originalVocabClass = vocabListEl.className;
+            const snappedVideoSlots = [];
+
+            videoExportState.isExporting = true;
+            videoExportState.cancelled = false;
+
+            videoExportOptionsEl.classList.add('hidden');
+            btnStartVideoExport.classList.add('hidden');
+            videoExportProgressBox.classList.remove('hidden');
+            videoExportStatusTitle.textContent = '步驟 1/2：正在建立海報底圖...';
+            videoExportStatusDesc.textContent = '正在擷取左側單字與海報版面';
+            videoExportProgressBar.style.width = '12%';
+            videoExportPercent.textContent = '12%';
+
+            try {
+                // 暫時停掉畫面中的原播放器，避免聲音重複
+                uploadedVideoSlots.forEach(slotId => {
+                    const uiVid = document.getElementById(`video-layer-${slotId}`);
+                    if (uiVid) uiVid.pause();
+                });
+
+                // 1. 準備海報底圖（若有配對標籤，左側僅顯示已配對項目）
+                const placedItems = SLOT_IDS
+                    .map(slotId => SPORTS_DATA.find(s => s.id === labelState[slotId]))
+                    .filter(Boolean);
+
+                if (placedItems.length > 0) {
+                    vocabListEl.className = 'space-y-2.5';
+                    renderVocabList(placedItems);
+                }
+
+                // 擷取各影片框相對於海報的精準位置
+                const posterRect = posterEl.getBoundingClientRect();
+                const slotRelRects = {};
+                uploadedVideoSlots.forEach(slotId => {
+                    const dropzoneEl = document.getElementById(`dropzone-${slotId}`);
+                    if (dropzoneEl) {
+                        const r = dropzoneEl.getBoundingClientRect();
+                        slotRelRects[slotId] = {
+                            x: (r.left - posterRect.left) / posterRect.width,
+                            y: (r.top - posterRect.top) / posterRect.height,
+                            w: r.width / posterRect.width,
+                            h: r.height / posterRect.height
+                        };
+                    }
+                    const videoEl = document.getElementById(`video-layer-${slotId}`);
+                    const snapEl = document.getElementById(`video-snap-${slotId}`);
+                    if (videoEl && snapEl && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+                        const tCanvas = document.createElement('canvas');
+                        tCanvas.width = videoEl.videoWidth;
+                        tCanvas.height = videoEl.videoHeight;
+                        tCanvas.getContext('2d').drawImage(videoEl, 0, 0, tCanvas.width, tCanvas.height);
+                        snapEl.src = tCanvas.toDataURL('image/jpeg', 0.85);
+                        snapEl.classList.remove('hidden');
+                        videoEl.classList.add('hidden');
+                        snappedVideoSlots.push(slotId);
+                    }
+                });
+
+                const baseCanvas = await html2canvas(posterEl, {
+                    scale: 1.5,
+                    useCORS: true,
+                    backgroundColor: '#164C96',
+                    logging: false
+                });
+
+                // 立即還原海報 DOM 顯示
+                snappedVideoSlots.forEach(slotId => {
+                    const videoEl = document.getElementById(`video-layer-${slotId}`);
+                    const snapEl = document.getElementById(`video-snap-${slotId}`);
+                    if (videoEl) videoEl.classList.remove('hidden');
+                    if (snapEl) snapEl.classList.add('hidden');
+                });
+                vocabListEl.className = originalVocabClass;
+                renderVocabList();
+
+                if (videoExportState.cancelled) return;
+
+                // 2. 建立輸出畫布（限制最大寬度為 1280px 且長寬皆為偶數，相容各平台 MP4/WebM 編碼器）
+                const maxOutWidth = 1280;
+                const scaleDown = baseCanvas.width > maxOutWidth ? (maxOutWidth / baseCanvas.width) : 1;
+                const outWidth = Math.floor((baseCanvas.width * scaleDown) / 2) * 2;
+                const outHeight = Math.floor((baseCanvas.height * scaleDown) / 2) * 2;
+
+                const outCanvas = document.createElement('canvas');
+                outCanvas.width = outWidth;
+                outCanvas.height = outHeight;
+                const outCtx = outCanvas.getContext('2d');
+                outCtx.drawImage(baseCanvas, 0, 0, outWidth, outHeight);
+
+                const slotDrawBoxes = {};
+                uploadedVideoSlots.forEach(slotId => {
+                    const rel = slotRelRects[slotId];
+                    if (rel) {
+                        slotDrawBoxes[slotId] = {
+                            x: rel.x * outWidth,
+                            y: rel.y * outHeight,
+                            w: rel.w * outWidth,
+                            h: rel.h * outHeight
+                        };
+                    }
+                });
+
+                // 3. 載入所有離屏影片元素
+                videoExportStatusTitle.textContent = '步驟 2/2：正在合成動態影片...';
+                videoExportStatusDesc.textContent = mode === 'sequential'
+                    ? '正在依序錄製每個動作影片並保留原音，請稍候'
+                    : '正在錄製多格同步動態海報，請稍候';
+                videoExportProgressBar.style.width = '20%';
+                videoExportPercent.textContent = '20%';
+
+                const isSequential = mode === 'sequential';
+                const offscreenVideos = {};
+                for (const slotId of uploadedVideoSlots) {
+                    const vid = await loadOffscreenVideo(videoState[slotId].objectUrl, !isSequential);
+                    vid.currentTime = 0;
+                    offscreenVideos[slotId] = vid;
+                    videoExportState.tempVideos.push(vid);
+                }
+
+                if (videoExportState.cancelled) return;
+
+                // 4. 準備影像與音訊串流（依序模式嘗試收集原音）
+                const canvasStream = outCanvas.captureStream(30);
+                let combinedTracks = [...canvasStream.getVideoTracks()];
+
+                if (isSequential) {
+                    try {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) {
+                            const audioCtx = new AudioCtx();
+                            if (audioCtx.state === 'suspended') await audioCtx.resume();
+                            const dest = audioCtx.createMediaStreamDestination();
+                            uploadedVideoSlots.forEach(slotId => {
+                                const srcNode = audioCtx.createMediaElementSource(offscreenVideos[slotId]);
+                                srcNode.connect(dest);
+                            });
+                            videoExportState.audioCtx = audioCtx;
+                            combinedTracks = [...combinedTracks, ...dest.stream.getAudioTracks()];
+                        }
+                    } catch (audioErr) {
+                        console.warn('Audio capture fallback to video-only:', audioErr);
+                    }
+                }
+
+                const combinedStream = new MediaStream(combinedTracks);
+                const mimeCandidates = [
+                    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+                    'video/mp4',
+                    'video/webm;codecs=vp9,opus',
+                    'video/webm;codecs=vp8,opus',
+                    'video/webm'
+                ];
+                const chosenMime = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+                const recorder = new MediaRecorder(
+                    combinedStream,
+                    chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: 2500000 } : { videoBitsPerSecond: 2500000 }
+                );
+                videoExportState.recorder = recorder;
+
+                const chunks = [];
+                recorder.ondataavailable = (e) => {
+                    if (e.data && e.data.size > 0) chunks.push(e.data);
+                };
+
+                const recordingDonePromise = new Promise(resolve => {
+                    recorder.onstop = () => resolve();
+                });
+
+                // 5. 持續繪製海報底圖與影片幀的迴圈
+                let activeHighlightSlotId = null;
+                const renderFrame = () => {
+                    if (!videoExportState.isExporting || videoExportState.cancelled) return;
+                    outCtx.drawImage(baseCanvas, 0, 0, outWidth, outHeight);
+
+                    uploadedVideoSlots.forEach(slotId => {
+                        const box = slotDrawBoxes[slotId];
+                        const vid = offscreenVideos[slotId];
+                        if (box && vid && vid.readyState >= 2) {
+                            drawVideoCover(outCtx, vid, box.x, box.y, box.w, box.h);
+                        }
+                        if (isSequential && activeHighlightSlotId === slotId && box) {
+                            outCtx.save();
+                            outCtx.strokeStyle = '#FBBF24';
+                            outCtx.lineWidth = Math.max(5, outWidth * 0.005);
+                            outCtx.strokeRect(box.x + 2, box.y + 2, box.w - 4, box.h - 4);
+                            outCtx.restore();
+                        }
+                    });
+
+                    videoExportState.rafId = requestAnimationFrame(renderFrame);
+                };
+
+                recorder.start(200);
+                videoExportState.rafId = requestAnimationFrame(renderFrame);
+
+                // 6. 依選擇的模式控制影片播放與進度條更新
+                if (isSequential) {
+                    const maxClipSeconds = 10;
+                    for (let i = 0; i < uploadedVideoSlots.length; i++) {
+                        if (videoExportState.cancelled) break;
+                        const slotId = uploadedVideoSlots[i];
+                        const vid = offscreenVideos[slotId];
+                        activeHighlightSlotId = slotId;
+
+                        const sportId = labelState[slotId];
+                        const sportItem = SPORTS_DATA.find(s => s.id === sportId);
+                        videoExportStatusDesc.textContent = sportItem
+                            ? `正在錄製 (${i + 1}/${uploadedVideoSlots.length})：${sportItem.en} (${sportItem.zh})`
+                            : `正在錄製第 ${i + 1}/${uploadedVideoSlots.length} 支影片...`;
+
+                        const rawDur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : 5;
+                        const clipDur = Math.min(rawDur, maxClipSeconds);
+
+                        vid.currentTime = 0;
+                        await vid.play();
+
+                        await new Promise(resolve => {
+                            const startMs = performance.now();
+                            const tick = setInterval(() => {
+                                if (videoExportState.cancelled) {
+                                    clearInterval(tick);
+                                    vid.pause();
+                                    resolve();
+                                    return;
+                                }
+                                const elapsedSec = (performance.now() - startMs) / 1000;
+                                const clipProg = Math.min(1, elapsedSec / clipDur);
+                                const totalPct = Math.round(20 + ((i + clipProg) / uploadedVideoSlots.length) * 75);
+                                videoExportProgressBar.style.width = `${totalPct}%`;
+                                videoExportPercent.textContent = `${totalPct}%`;
+
+                                if (vid.ended || elapsedSec >= clipDur) {
+                                    clearInterval(tick);
+                                    vid.pause();
+                                    resolve();
+                                }
+                            }, 120);
+                        });
+                    }
+                    activeHighlightSlotId = null;
+                } else {
+                    const validDurations = uploadedVideoSlots
+                        .map(id => offscreenVideos[id].duration)
+                        .filter(d => Number.isFinite(d) && d > 0);
+                    const targetSec = Math.min(10, Math.max(3, validDurations.length ? Math.max(...validDurations) : 6));
+
+                    for (const slotId of uploadedVideoSlots) {
+                        const vid = offscreenVideos[slotId];
+                        vid.loop = true;
+                        vid.currentTime = 0;
+                        await vid.play();
+                    }
+
+                    await new Promise(resolve => {
+                        const startMs = performance.now();
+                        const tick = setInterval(() => {
+                            if (videoExportState.cancelled) {
+                                clearInterval(tick);
+                                resolve();
+                                return;
+                            }
+                            const elapsedSec = (performance.now() - startMs) / 1000;
+                            const pct = Math.min(95, Math.round(20 + (elapsedSec / targetSec) * 75));
+                            videoExportProgressBar.style.width = `${pct}%`;
+                            videoExportPercent.textContent = `${pct}%`;
+
+                            if (elapsedSec >= targetSec) {
+                                clearInterval(tick);
+                                resolve();
+                            }
+                        }, 120);
+                    });
+                }
+
+                if (videoExportState.cancelled) return;
+
+                // 7. 停止錄製並輸出檔案下載
+                videoExportProgressBar.style.width = '98%';
+                videoExportPercent.textContent = '98% · 正在打包影片檔...';
+
+                if (videoExportState.rafId) {
+                    cancelAnimationFrame(videoExportState.rafId);
+                    videoExportState.rafId = null;
+                }
+                if (recorder.state !== 'inactive') {
+                    recorder.stop();
+                }
+                await recordingDonePromise;
+
+                const finalMime = recorder.mimeType || chosenMime || 'video/webm';
+                const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+                const videoBlob = new Blob(chunks, { type: finalMime });
+                const downloadUrl = URL.createObjectURL(videoBlob);
+
+                const studentName = studentNameInput.value.trim();
+                const catObj = CATEGORIES.find(c => c.id === currentCategory) || CATEGORIES[0];
+                const themePrefix = catObj.en.replace(/[^a-zA-Z0-9]+/g, '_');
+                const fileName = studentName
+                    ? `${themePrefix}_${studentName}_DynamicPoster.${ext}`
+                    : `${themePrefix}_DynamicPoster.${ext}`;
+
+                const a = document.createElement('a');
+                a.href = downloadUrl;
+                a.download = fileName;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(downloadUrl), 5000);
+
+                videoExportProgressBar.style.width = '100%';
+                videoExportPercent.textContent = '100% 完成！';
+                showToast(`動態海報 (.${ext}) 已下載！可直接上傳至 Padlet 觀賞 🎉`, 'success');
+
+                setTimeout(() => {
+                    videoExportModal.classList.add('hidden');
+                    videoExportModal.classList.remove('flex');
+                }, 700);
+            } catch (err) {
+                console.error('Animated poster export failed:', err);
+                showToast('合成動態海報時發生錯誤，請確認影片格式後再試一次。', 'error');
+                snappedVideoSlots.forEach(slotId => {
+                    const videoEl = document.getElementById(`video-layer-${slotId}`);
+                    const snapEl = document.getElementById(`video-snap-${slotId}`);
+                    if (videoEl) videoEl.classList.remove('hidden');
+                    if (snapEl) snapEl.classList.add('hidden');
+                });
+                vocabListEl.className = originalVocabClass;
+                renderVocabList();
+                videoExportModal.classList.add('hidden');
+                videoExportModal.classList.remove('flex');
+            } finally {
+                cleanupVideoExportResources();
+            }
+        }
+
+        /**
+         * 顯示輕量提示訊息 (取代 alert)
+         */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colorMap = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-red-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+
+            toast.className = `${colorMap[type] || colorMap.info} px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold transition-all duration-300 translate-y-2 opacity-0`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        }
+
+        // 頁面載入完成後啟動
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
